@@ -1,0 +1,27 @@
+# Lines starting with -- name:/params:/types:/runs:/plan_runs:/mode:/enabled: are settings.
+# Each query ends with ";" (or starts a new "-- name:" block). Other "--" lines are ignored.
+
+-- group: orders service
+
+-- name: get_orders_by_customer
+-- params: {"id": "C001"}
+-- params: {"id": "C482"}
+-- params: {"id": "C999"}
+-- runs: 15
+SELECT * FROM Orders WHERE CustomerId = @id;
+
+-- name: top_products
+SELECT ProductId, COUNT(*) AS c
+FROM OrderItems
+GROUP BY ProductId
+ORDER BY c DESC
+LIMIT 20;
+
+-- name: orders_in_range
+-- params: [{"region": "EU", "start": "2026-10-01T00:00:00Z"}, {"region": "US", "start": "2026-11-01T00:00:00Z"}]
+-- types: {"start": "TIMESTAMP"}
+-- mode: random
+SELECT o.OrderId, o.CreatedAt
+FROM Orders o JOIN Customers c ON c.CustomerId = o.CustomerId
+WHERE c.Region = @region AND o.CreatedAt >= @start
+ORDER BY o.CreatedAt DESC LIMIT 100;
