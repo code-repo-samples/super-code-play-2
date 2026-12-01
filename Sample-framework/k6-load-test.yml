@@ -1,0 +1,202 @@
+# k6 load test: MANUAL workflow. Pick environment, script, profile, runners, names, TPS and error handling.
+# Data and SLA live in the scripts themselves, not here.
+#
+# Variables and secrets (repository or organization level) are named  <PROJECT_CODE>_<ENVIRONMENT>_<NAME>, for example
+#   MIX_QA_BASE_URL (variable)   MIX_QA_AUTH_USER (secret)   MIX_QA_AUTH_PASS (secret)
+# The step "Load variables and secrets" strips the prefix and exposes them to k6 as BASE_URL, AUTH_USER, AUTH_PASS ...
+# Any other MIX_QA_<NAME> you add becomes <NAME> in the script's __ENV with no change to this file.
+#
+# Repo layout: k6/framework.js  k6/<your scripts>.js  k6/merge.js  k6/scripts/{machine-info,sysmon}.js
+name: k6 load test
+run-name: "${{ inputs.run_name }} | ${{ inputs.profile }} on ${{ inputs.environment }} | ${{ inputs.runners }} runner(s)${{ inputs.tps_override != '' && format(' | {0} TPS', inputs.tps_override) || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment (prefix of the variables and secrets)"
+        type: choice
+        options: [dev, qa, stage, perf, prod]
+        default: qa
+      script:
+        description: "Script to run, relative to the k6 folder (for example test.js)"
+        type: string
+        default: test.js
+      profile:
+        description: "Load profile (defined in the script's SLA)"
+        type: choice
+        options: [smoke, load, stress, spike]
+        default: smoke
+      runners:
+        description: "Number of runners (machines). The total TPS is split across them"
+        type: choice
+        options: ['1', '2', '3', '4', '5']
+        default: '1'
+      test_name:
+        description: "Test name (shown in the reports)"
+        type: string
+        default: Users API performance test
+      run_name:
+        description: "Run name (shown in the Actions list and the reports)"
+        type: string
+        default: manual run
+      tps_override:
+        description: "Peak TPS override, TOTAL across all runners. Empty = rates from the script's SLA"
+        type: string
+        default: ''
+      errors_to_file:
+        description: "Write failed-transaction details to a file per runner instead of the console"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_CODE: MIX        # <-- the prefix of your variables and secrets
+  K6_VERSION: '0.54.0'     # k6 version installed on every runner
+  RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  # One job per runner (machine). Each runs its share of the load.
+  load-test:
+    runs-on: ubuntu-latest        # use a larger runner label here for high TPS
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false            # one failing runner must not cancel the others
+      matrix:
+        shard: ${{ fromJSON(format('[{0}]', inputs.runners == '1' && '0' || inputs.runners == '2' && '0,1' || inputs.runners == '3' && '0,1,2' || inputs.runners == '4' && '0,1,2,3' || '0,1,2,3,4')) }}
+    defaults:
+      run:
+        working-directory: k6
+    env:
+      MACHINE_ID: runner-${{ matrix.shard }}
+      OUT_DIR: reports
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install k6 ${{ env.K6_VERSION }}
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: ${{ env.K6_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Show where k6 is installed
+        run: |
+          which k6
+          k6 version
+
+      - name: Load variables and secrets (${{ env.PROJECT_CODE }}_<ENV>_*)
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const prefix = `${process.env.PROJECT_CODE}_${process.env.ENVIRONMENT}_`.toUpperCase();
+          const out = [];
+          const take = (json, secret) => {
+            for (const [k, v] of Object.entries(JSON.parse(json || '{}'))) {
+              if (!k.toUpperCase().startsWith(prefix) || v === '') continue;
+              const name = k.slice(prefix.length).toUpperCase();
+              if (secret) for (const line of String(v).split('\n')) if (line) console.log(`::add-mask::${line}`);
+              out.push(`${name}<<__EOF__\n${v}\n__EOF__`);
+              console.log(`${secret ? 'secret  ' : 'variable'} ${k}  ->  ${name}`);
+            }
+          };
+          take(process.env.VARS_JSON, false);
+          take(process.env.SECRETS_JSON, true);
+          if (!out.length) { console.log(`::error::No variables or secrets named ${prefix}* were found`); process.exit(1); }
+          fs.appendFileSync(process.env.GITHUB_ENV, out.join('\n') + '\n');
+          JS
+
+      - name: Machine information
+        run: node scripts/machine-info.js --id "$MACHINE_ID" --out "$OUT_DIR"
+
+      - name: Start CPU and memory monitor
+        run: |
+          mkdir -p "$OUT_DIR"
+          nohup setsid node scripts/sysmon.js --id "$MACHINE_ID" --out "$OUT_DIR" --interval 2 > "$OUT_DIR/sysmon_$MACHINE_ID.log" 2>&1 &
+          echo $! > "$OUT_DIR/sysmon.pid"
+          sleep 3
+          echo "Monitor pid $(cat "$OUT_DIR/sysmon.pid") writing $OUT_DIR/sysmon_$MACHINE_ID.csv"
+          cat "$OUT_DIR/sysmon_$MACHINE_ID.csv"
+
+      - name: Run k6 (runner ${{ matrix.shard }} of ${{ inputs.runners }})
+        env:
+          PROFILE: ${{ inputs.profile }}
+          TEST_NAME: ${{ inputs.test_name }}
+          RUN_NAME: ${{ inputs.run_name }}
+          TARGET_ENV: ${{ inputs.environment }}
+          TPS: ${{ inputs.tps_override }}
+          SHARD_COUNT: ${{ inputs.runners }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          K6_SCRIPT: ${{ inputs.script }}
+          ERRORS_TO_FILE: ${{ inputs.errors_to_file }}
+          K6_WEB_DASHBOARD: 'true'
+          K6_WEB_DASHBOARD_EXPORT: reports/dashboard_runner-${{ matrix.shard }}.html
+          K6_WEB_DASHBOARD_PERIOD: 5s
+          K6_WEB_DASHBOARD_PORT: '-1'
+          K6_NO_USAGE_REPORT: 'true'
+        run: |
+          ulimit -n 65535 || true
+          log=()
+          [ "$ERRORS_TO_FILE" = "true" ] && log=(--log-output="file=$OUT_DIR/errors_$MACHINE_ID.log")
+          k6 run --quiet "${log[@]}" "$K6_SCRIPT"
+
+      - name: Stop CPU and memory monitor
+        if: always()
+        run: |
+          pid=$(cat "$OUT_DIR/sysmon.pid" 2>/dev/null) && kill -TERM "$pid" 2>/dev/null && sleep 2
+          ls -la "$OUT_DIR"
+          cat "$OUT_DIR/sysmon_$MACHINE_ID.json" 2>/dev/null || true
+
+      - name: Upload runner files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-runner-${{ matrix.shard }}
+          path: k6/reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+  # After all runners finish: merge everything into one report and publish it
+  consolidate:
+    needs: load-test
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: k6-runner-*
+          path: all-reports
+          merge-multiple: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Merge all runners into one report
+        run: |
+          mkdir -p consolidated
+          node k6/merge.js -o "consolidated/k6-report_${RUN_ID}_CONSOLIDATED" all-reports
+
+      - name: Publish to the job summary
+        if: always()
+        run: |
+          f="consolidated/k6-report_${RUN_ID}_CONSOLIDATED.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; else echo "No consolidated report was produced." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload consolidated report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-consolidated-report
+          path: consolidated/
+          retention-days: 90

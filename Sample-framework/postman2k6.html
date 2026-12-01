@@ -1,0 +1,758 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Postman to k6</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: two panes. Left = load files, pick requests, set options. Right = generated files with copy/save. */
+:root{
+  --bg:#f4f7f6; --surface:#ffffff; --surface-2:#eef3f2; --ink:#13201e; --muted:#566866; --line:#d8e2e0;
+  --accent:#0d7a69; --accent-ink:#ffffff; --accent-soft:#dff2ee;
+  --code-bg:#0f1b1a; --code-fg:#d6e6e2; --code-muted:#7f9894;
+  --warn:#8a5200; --warn-bg:#fff3dc; --bad:#b3261e; --ok:#17794a;
+  --m-get:#17794a; --m-post:#9a6200; --m-put:#2159b3; --m-patch:#6a3fb5; --m-delete:#b3261e; --m-other:#566866;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1413; --surface:#121d1c; --surface-2:#182625; --ink:#e2eeec; --muted:#93a9a6; --line:#233432;
+  --accent:#4fd1b9; --accent-ink:#04201b; --accent-soft:#13302b;
+  --code-bg:#0a1211; --code-fg:#d6e6e2; --code-muted:#6f8884;
+  --warn:#f0b35a; --warn-bg:#2a2112; --bad:#ff8a80; --ok:#6ad39b;
+  --m-get:#6ad39b; --m-post:#f0b35a; --m-put:#7fb0ff; --m-patch:#b79cff; --m-delete:#ff8a80; --m-other:#93a9a6;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1413; --surface:#121d1c; --surface-2:#182625; --ink:#e2eeec; --muted:#93a9a6; --line:#233432;
+  --accent:#4fd1b9; --accent-ink:#04201b; --accent-soft:#13302b;
+  --code-bg:#0a1211; --code-fg:#d6e6e2; --code-muted:#6f8884;
+  --warn:#f0b35a; --warn-bg:#2a2112; --bad:#ff8a80; --ok:#6ad39b;
+  --m-get:#6ad39b; --m-post:#f0b35a; --m-put:#7fb0ff; --m-patch:#b79cff; --m-delete:#ff8a80; --m-other:#93a9a6;
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.shell{max-width:1320px;margin:0 auto}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+.lede{color:var(--muted);margin:0 0 20px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media (max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.drop{display:flex;flex-direction:column;gap:2px;border:1.5px dashed var(--line);border-radius:8px;padding:12px;cursor:pointer;background:var(--surface-2);min-width:0}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--accent)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop b{font-weight:600}
+.drop span{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.drop.loaded{border-style:solid;border-color:var(--accent);background:var(--accent-soft)}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button,.btn{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.primary:hover{filter:brightness(1.07)}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button.link{border:0;background:none;color:var(--accent);padding:0;text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{padding:6px 12px;cursor:pointer;background:var(--surface);border-right:1px solid var(--line);font-weight:500}
+.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.hint{color:var(--muted);font-size:12.5px;margin:6px 0 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+input[type=text],input[type=number],select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-width:0}
+input[type=text].grow{flex:1 1 160px}
+.tree{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--surface-2)}
+.tree ul{list-style:none;margin:0;padding-left:16px}
+.tree>ul{padding-left:0}
+.tree li[hidden]{display:none}
+.tree label.row{display:flex;gap:8px;align-items:baseline;padding:3px 0;cursor:pointer;min-width:0}
+.fname{font-weight:600}
+.m{font:500 11px var(--mono);min-width:50px;text-align:center;padding:1px 6px;border-radius:5px;flex:none;
+   color:var(--mc);background:color-mix(in srgb,var(--mc) 14%,transparent)}
+.m.GET{--mc:var(--m-get)}.m.POST{--mc:var(--m-post)}.m.PUT{--mc:var(--m-put)}.m.PATCH{--mc:var(--m-patch)}.m.DELETE{--mc:var(--m-delete)}.m.OTHER{--mc:var(--m-other)}
+.rname{overflow-wrap:anywhere}
+.chip{font-size:11px;padding:0 6px;border-radius:9px;background:var(--warn-bg);color:var(--warn);flex:none}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.opts label.f{display:flex;flex-direction:column;gap:4px;font-weight:500;min-width:0}
+.opts label.f small{font-weight:400;color:var(--muted)}
+.opts .trio{display:flex;gap:6px}
+.opts .trio input{width:100%}
+.check{display:flex;gap:8px;align-items:center;font-weight:500}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tab{padding:4px 10px;font:500 12.5px var(--mono);border-radius:6px}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.warns{margin:0 0 10px;padding:10px 12px 10px 28px;background:var(--warn-bg);color:var(--warn);border-radius:8px;font-size:13px}
+.warns li{margin:2px 0;overflow-wrap:anywhere}
+.codebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.codebar .meta{color:var(--muted);font-size:12.5px;margin-right:auto}
+pre.code{margin:0;background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px;overflow:auto;max-height:620px;
+  font:12.5px/1.55 var(--mono);tab-size:2;white-space:pre}
+pre.run{max-height:none;font-size:12px;color:var(--code-fg)}
+.empty{color:var(--muted);padding:22px 4px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:8px 14px;border-radius:8px;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:20}
+.err{color:var(--bad);font-weight:500;margin:8px 0 0}
+</style>
+
+<main class="shell">
+  <h1>Postman to k6</h1>
+  <p class="lede">Load a Postman collection and, if you have one, its environment file. Pick the requests you want and get k6 scripts written for your framework.js, plus a matching sla.json. Everything runs in this page; nothing is uploaded.</p>
+
+  <div class="grid">
+    <div class="stack">
+      <section class="card" aria-labelledby="h-in">
+        <h2 id="h-in">1 · Files</h2>
+        <div class="slots">
+          <label class="drop" id="dropCol" tabindex="-1"><input type="file" id="fileCol" accept=".json,application/json"><b>Collection</b><span id="colStatus">Drop or choose collection .json (v2.x)</span></label>
+          <label class="drop" id="dropEnv" tabindex="-1"><input type="file" id="fileEnv" accept=".json,application/json"><b>Environment <em style="font-weight:400">(optional)</em></b><span id="envStatus">Drop or choose environment .json</span></label>
+          <label class="drop" id="dropCsv" tabindex="-1"><input type="file" id="fileCsv" accept=".csv,text/csv"><b>Test data <em style="font-weight:400">(optional CSV)</em></b><span id="csvStatus">Drop or choose a .csv with a header row</span></label>
+        </div>
+        <div class="row-actions"><button type="button" id="btnSample">Load sample</button><button type="button" class="link" id="btnClearEnv" hidden>Remove environment</button><button type="button" class="link" id="btnClearCsv" hidden>Remove CSV</button></div>
+        <p class="err" id="loadErr" role="alert" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-req">
+        <h2 id="h-req">2 · Requests</h2>
+        <div class="seg" role="radiogroup" aria-label="Output mode">
+          <label><input type="radio" name="mode" value="single" checked>One script, selected requests as a flow</label>
+          <label><input type="radio" name="mode" value="per"> One script per request</label>
+        </div>
+        <p class="hint" id="modeHint">Requests run in collection order inside one iteration, so values extracted from one response (an id, a token) feed the next.</p>
+        <div class="tools" style="margin-top:12px">
+          <input type="text" class="grow" id="filter" placeholder="Filter by name, method or URL" aria-label="Filter requests">
+          <button type="button" id="selAll">All</button><button type="button" id="selNone">None</button>
+          <span class="hint" id="selCount" style="margin:0"></span>
+        </div>
+        <div class="tree" id="tree"><div class="empty">Load a collection to see its requests.</div></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-opt">
+        <h2 id="h-opt">3 · Options</h2>
+        <div class="opts">
+          <label class="f">Base URL variable<select id="baseVar"></select><small>Becomes <code>BASE_URL</code> at run time.</small></label>
+          <label class="f">Authorization<select id="authMode">
+            <option value="framework">Framework login (fw.auth)</option>
+            <option value="keep">Keep Postman auth as is</option></select><small>Framework login skips login requests and uses AUTH_PATH.</small></label>
+          <label class="f">Variables read from the data row<input type="text" id="dataFields" value="firstName,lastName,email,phone"><small>Filled from the CSV header when you load one. <code>{{email}}</code> becomes <code>user.email</code>. Other fields are generated by the fakers.</small></label>
+          <label class="f">Data rows<select id="dataMode"><option value="unique">Unique, sharded across phases and machines</option><option value="random">Random</option></select><small>Sets <code>DATA_MODE</code>. Applies to the CSV, or to generated data when there is no CSV.</small></label>
+          <label class="f">When unique rows run out<select id="onExhaust"><option value="recycle">Recycle from the first row</option><option value="abort">Abort the test</option></select><small>Sets <code>ON_EXHAUST</code>.</small></label>
+          <label class="f">Default checks (status, sample text)<span class="trio"><input type="number" id="expStatus" value="200" min="100" max="599" aria-label="Expected HTTP status"><input type="text" id="sampleText" value="id" aria-label="Sample text the response must contain"></span><small>Added to every request that has no Postman assertion. Replace the sample text with a value your response really contains.</small></label>
+          <label class="f">Load shape: peak TPS, steady seconds<span class="trio"><input type="number" id="peakTps" value="10" min="1" aria-label="Peak TPS"><input type="number" id="steadySec" value="20" min="5" aria-label="Steady seconds per phase"></span><small>Total TPS across all machines. Load, stress (1x, 2x, 4x) and spike (6x) phases are built from it. Any value works.</small></label>
+          <label class="check"><input type="checkbox" id="defChecks" checked>Add default status and sample-text checks</label>
+          <label class="f">Default SLA (ms, ms, % errors)<span class="trio"><input type="number" id="slaP90" value="500" min="1" aria-label="p90 ms"><input type="number" id="slaP95" value="800" min="1" aria-label="p95 ms"><input type="number" id="slaErr" value="2" min="0" step="0.1" aria-label="max error percent"></span><small>p90, p95, max error %. A Postman response-time test overrides p95.</small></label>
+          <label class="check"><input type="checkbox" id="incProfiles" checked>Include smoke, load, stress and spike profiles in sla.json</label>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="h-out">
+        <h2 id="h-out">Generated files</h2>
+        <div id="outEmpty" class="empty">Nothing to show yet. Load the sample to see what you get.</div>
+        <div id="outWrap" hidden>
+          <ul class="warns" id="warns" hidden></ul>
+          <div class="tabs" id="tabs" role="tablist" aria-label="Generated files"></div>
+          <div class="codebar">
+            <span class="meta" id="codeMeta"></span>
+            <button type="button" id="btnCopy">Copy</button>
+            <button type="button" id="btnSave">Save file</button>
+            <button type="button" class="primary" id="btnZip">Save all (.zip)</button>
+          </div>
+          <pre class="code" id="code" tabindex="0" aria-label="Generated file contents"></pre>
+        </div>
+      </section>
+      <section class="card" id="runCard" hidden aria-labelledby="h-run">
+        <h2 id="h-run">Run it</h2>
+        <div class="codebar"><span class="meta">Put the generated files next to framework.js.</span><button type="button" id="btnCopyRun">Copy</button></div>
+        <pre class="code run" id="runCmds"></pre>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+
+/* ------------------------------------------------------------------ constants */
+var DYN = {
+  '$guid': 'fw.faker.uuid()', '$randomUUID': 'fw.faker.uuid()',
+  '$randomFirstName': 'fw.faker.firstName()', '$randomLastName': 'fw.faker.lastName()', '$randomFullName': 'fw.faker.fullName()',
+  '$randomEmail': 'fw.faker.email()', '$randomExampleEmail': 'fw.faker.email()',
+  '$randomPhoneNumber': 'fw.faker.phone()', '$randomPhoneNumberExt': 'fw.faker.phone()',
+  '$randomStreetAddress': 'fw.faker.street()', '$randomCity': 'fw.faker.city()', '$randomZipCode': 'fw.faker.zip()',
+  '$randomCompanyName': 'fw.faker.company()', '$randomInt': 'fw.faker.int(0, 1000)', '$randomAlphaNumeric': 'fw.faker.alphanum(1)',
+  '$randomBoolean': 'fw.faker.bool()', '$timestamp': 'Math.floor(Date.now() / 1000)', '$isoTimestamp': 'fw.utils.isoNow()',
+  '$randomDateOfBirth': 'fw.faker.dob()'
+};
+var SAMPLE_COL = { info: { name: 'Users API (sample)', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+  auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}' }] },
+  item: [
+    { name: 'Auth', item: [{ name: 'Login', event: [{ listen: 'test', script: { exec: [
+      'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+      'var jsonData = pm.response.json();', 'pm.environment.set("token", jsonData.token);'] } }],
+      request: { method: 'POST', auth: { type: 'noauth' }, header: [{ key: 'Content-Type', value: 'application/json' }],
+        body: { mode: 'raw', raw: '{\n  "username": "{{username}}",\n  "password": "{{password}}"\n}', options: { raw: { language: 'json' } } },
+        url: { raw: '{{baseUrl}}/auth/login' } } }] },
+    { name: 'Users', item: [
+      { name: 'Create user', event: [{ listen: 'test', script: { exec: [
+        'pm.test("Status is 201", function () { pm.response.to.have.status(201); });',
+        'var jsonData = pm.response.json();', 'pm.environment.set("userId", jsonData.id);',
+        'pm.test("Email echoed", function () { pm.expect(pm.response.text()).to.include("@example.com"); });',
+        'pm.test("Fast enough", function () { pm.expect(pm.response.responseTime).to.be.below(600); });'] } }],
+        request: { method: 'POST', header: [], body: { mode: 'raw', options: { raw: { language: 'json' } },
+          raw: '{\n  "firstName": "{{firstName}}",\n  "lastName": "{{lastName}}",\n  "email": "{{email}}",\n  "phone": "{{phone}}",\n  "company": "{{$randomCompanyName}}",\n  "requestId": "{{$guid}}"\n}' },
+          url: { raw: '{{baseUrl}}/users' } } },
+      { name: 'Get user', event: [{ listen: 'test', script: { exec: [
+        'pm.test("Status is 200", function () { pm.response.to.have.status(200); });',
+        'pm.test("Same id", function () { pm.expect(pm.response.text()).to.include(pm.environment.get("userId")); });'] } }],
+        request: { method: 'GET', header: [], url: { raw: '{{baseUrl}}/users/{{userId}}' } } },
+      { name: 'Update user', event: [{ listen: 'test', script: { exec: ['pm.test("Status is 200", function () { pm.response.to.have.status(200); });'] } }],
+        request: { method: 'PUT', header: [], body: { mode: 'raw', options: { raw: { language: 'json' } }, raw: '{ "phone": "{{$randomPhoneNumber}}" }' },
+          url: { raw: '{{baseUrl}}/users/{{userId}}' } } },
+      { name: 'Delete user', event: [{ listen: 'test', script: { exec: ['pm.response.to.have.status(204);'] } }],
+        request: { method: 'DELETE', header: [], url: { raw: '{{baseUrl}}/users/{{userId}}' } } }] }] };
+var SAMPLE_CSV = 'firstName,lastName,email,phone\nAva,Smith,ava.smith@example.com,+1-555-0101\nNoah,Brown,noah.brown@example.com,+1-555-0102\nMia,Garcia,mia.garcia@example.com,+1-555-0103\n';
+var SAMPLE_ENV = { name: 'Local', values: [
+  { key: 'baseUrl', value: 'http://localhost:3000', enabled: true }, { key: 'username', value: 'perf.user', enabled: true },
+  { key: 'password', value: 'secret', type: 'secret', enabled: true }, { key: 'token', value: '', enabled: true }] };
+
+/* ------------------------------------------------------------------ state */
+var S = { col: null, csv: null, colFile: '', env: null, envFile: '', reqs: [], tree: [], sel: new Set(), files: [], active: 0, run: '' };
+
+/* ------------------------------------------------------------------ small helpers */
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function q(s) { return "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ') + "'"; }
+function isIdent(s) { return /^[A-Za-z_$][\w$]*$/.test(s); }
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'request'; }
+function toast(msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2600); }
+function showErr(msg) { var e = $('#loadErr'); e.textContent = msg || ''; e.hidden = !msg; }
+function textOf(v) { return v === null || v === undefined ? '' : String(v); }
+
+/* ------------------------------------------------------------------ loading */
+function ingest(obj, fname) {
+  if (obj && Array.isArray(obj.item)) {
+    S.col = obj; S.colFile = fname; buildTree(); showErr('');
+  } else if (obj && Array.isArray(obj.values)) {
+    S.env = obj; S.envFile = fname; showErr('');
+  } else { showErr('"' + fname + '" is not a Postman v2 collection or environment export.'); return; }
+  refreshSlots(); generate();
+}
+function readFiles(list) {
+  Array.prototype.forEach.call(list, function (f) {
+    f.text().then(function (t) {
+      if (/\.csv$/i.test(f.name) || !/^\s*[{\[]/.test(t.replace(/^\uFEFF/, ''))) return ingestCsv(t, f.name);
+      try { ingest(JSON.parse(t), f.name); } catch (e) { showErr('Could not read "' + f.name + '": ' + e.message); }
+    });
+  });
+}
+function csvRows(text) {
+  var rows = [], row = [], f = '', qt = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (qt) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else qt = false; } else f += c; }
+    else if (c === '"') qt = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function ingestCsv(text, fname) {
+  var rows = csvRows(text.replace(/^\uFEFF/, ''));
+  var cols = rows.length ? rows[0].map(function (c) { return c.trim(); }).filter(Boolean) : [];
+  if (!cols.length) { showErr('"' + fname + '" has no header row.'); return; }
+  S.csv = { name: fname, cols: cols, n: rows.length - 1 };
+  $('#dataFields').value = cols.join(',');
+  showErr(''); refreshSlots(); generate();
+}
+function refreshSlots() {
+  var c = $('#dropCol'), e = $('#dropEnv');
+  c.classList.toggle('loaded', !!S.col); e.classList.toggle('loaded', !!S.env);
+  $('#colStatus').textContent = S.col ? (S.col.info && S.col.info.name || S.colFile) + ' · ' + S.reqs.length + ' requests' : 'Drop or choose collection .json (v2.x)';
+  $('#envStatus').textContent = S.env ? (S.env.name || S.envFile) + ' · ' + (S.env.values || []).length + ' variables' : 'Drop or choose environment .json';
+  $('#btnClearEnv').hidden = !S.env;
+  $('#dropCsv').classList.toggle('loaded', !!S.csv);
+  $('#csvStatus').textContent = S.csv ? S.csv.name + ' · ' + S.csv.n + ' rows · columns: ' + S.csv.cols.join(', ') : 'Drop or choose a .csv with a header row';
+  $('#btnClearCsv').hidden = !S.csv;
+}
+
+/* ------------------------------------------------------------------ collection tree */
+function buildTree() {
+  S.reqs = []; S.sel = new Set();
+  var walk = function (items, path, auth) {
+    return items.map(function (it) {
+      if (Array.isArray(it.item)) return { kind: 'folder', name: it.name || 'Folder', children: walk(it.item, path.concat(it.name || 'Folder'), it.auth || auth) };
+      var rq = typeof it.request === 'string' ? { method: 'GET', url: it.request } : (it.request || {});
+      var r = { id: S.reqs.length, name: it.name || 'Request ' + (S.reqs.length + 1), path: path, req: rq, auth: rq.auth || auth, events: it.event || [] };
+      r.method = (rq.method || 'GET').toUpperCase(); r.url = urlOf(rq); r.login = isLogin(r); r.example = exampleOf(it);
+      S.reqs.push(r); return { kind: 'req', r: r };
+    });
+  };
+  S.tree = walk(S.col.item, [], S.col.auth);
+  S.reqs.forEach(function (r) { if (!r.login) S.sel.add(r.id); });
+  if (!S.sel.size) S.reqs.forEach(function (r) { S.sel.add(r.id); });
+  // sensible defaults for the options
+  var counts = {}; S.reqs.forEach(function (r) { var m = /^\{\{\s*([^}]+?)\s*\}\}/.exec(r.url); if (m) counts[m[1]] = (counts[m[1]] || 0) + 1; });
+  var vm = varMap(), names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+  var sel = $('#baseVar'); sel.textContent = '';
+  var none = el('option', '', '(none, URLs used as written)'); none.value = ''; sel.append(none);
+  var all = Object.keys(vm); names.forEach(function (n) { if (all.indexOf(n) < 0) all.push(n); });
+  all.forEach(function (n) { var o = el('option', '', n); o.value = n; sel.append(o); });
+  sel.value = names[0] || '';
+  $('#authMode').value = S.reqs.some(function (r) { return r.login; }) ? 'framework' : 'keep';
+  renderTree();
+}
+function exampleOf(it) {
+  var e = it.response && it.response[0]; return e ? { code: +e.code || 0, body: textOf(e.body) } : null;
+}
+function sampleFrom(ex) {
+  // First field name of the saved example response, quoted so it matches JSON keys only. Values are not used: they change on every call.
+  if (!ex || !ex.body) return null;
+  try {
+    var found = null;
+    var walk = function (v) { if (found !== null || !v || typeof v !== 'object') return; var ks = Object.keys(v); if (!Array.isArray(v) && ks.length) { found = '"' + ks[0] + '"'; return; } ks.forEach(function (k) { walk(v[k]); }); };
+    walk(JSON.parse(ex.body)); return found;
+  } catch (e) { return null; }
+}
+function isLogin(r) {
+  if (r.method !== 'POST') return false;
+  return /log.?in|sign.?in|authenticate|get.?token|access.?token|oauth/i.test(r.name) || /\/(auth|login|signin|token|oauth)\b/i.test(r.url);
+}
+function urlOf(rq) {
+  var raw = typeof rq.url === 'string' ? rq.url : (rq.url && rq.url.raw) || '';
+  var vars = rq.url && rq.url.variable;
+  if (vars) vars.forEach(function (v) { if (v.key) raw = raw.replace(new RegExp('/:' + v.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[/?#]|$)'), '/' + textOf(v.value)); });
+  return raw;
+}
+function leaves(n) { return n.kind === 'req' ? [n.r.id] : n.children.reduce(function (a, c) { return a.concat(leaves(c)); }, []); }
+function renderTree() {
+  var root = $('#tree'); root.textContent = '';
+  if (!S.reqs.length) { root.append(el('div', 'empty', 'This collection has no requests.')); return; }
+  var build = function (nodes) {
+    var ul = document.createElement('ul');
+    nodes.forEach(function (n) {
+      var li = document.createElement('li');
+      var row = el('label', 'row'); var cb = document.createElement('input'); cb.type = 'checkbox';
+      if (n.kind === 'folder') {
+        n.cb = cb; row.append(cb, el('span', 'fname', n.name));
+        cb.addEventListener('change', function () { leaves(n).forEach(function (id) { cb.checked ? S.sel.add(id) : S.sel.delete(id); }); sync(); });
+        li.append(row, build(n.children));
+      } else {
+        var r = n.r; n.cb = cb; li.className = 'reqli'; li.dataset.q = (r.name + ' ' + r.method + ' ' + r.url).toLowerCase();
+        row.append(cb, el('span', 'm ' + (/^(GET|POST|PUT|PATCH|DELETE)$/.test(r.method) ? r.method : 'OTHER'), r.method), el('span', 'rname', r.name));
+        if (r.login) { var c = el('span', 'chip', 'login'); c.title = 'Looks like a login request. With Framework login it is replaced by fw.auth, so it starts unticked.'; row.append(c); }
+        cb.addEventListener('change', function () { cb.checked ? S.sel.add(r.id) : S.sel.delete(r.id); sync(); });
+        li.append(row);
+      }
+      ul.append(li);
+    });
+    return ul;
+  };
+  root.append(build(S.tree)); syncChecks();
+}
+function syncChecks() {
+  var walk = function (nodes) { nodes.forEach(function (n) {
+    if (n.kind === 'req') { n.cb.checked = S.sel.has(n.r.id); return; }
+    walk(n.children); var ids = leaves(n), c = ids.filter(function (i) { return S.sel.has(i); }).length;
+    n.cb.checked = c === ids.length && c > 0; n.cb.indeterminate = c > 0 && c < ids.length; }); };
+  walk(S.tree); $('#selCount').textContent = S.sel.size + ' of ' + S.reqs.length + ' selected';
+}
+function sync() { syncChecks(); generate(); }
+function makeProfiles(peak, steady) {
+  peak = Math.max(1, Math.round(peak) || 10); steady = Math.max(5, Math.round(steady) || 20);
+  var half = Math.max(1, Math.round(peak / 2)), spike = peak * 6;
+  var vus = function (r) { return Math.max(50, Math.ceil(r * 10)); };
+  var st = function (name, rate, dur) { return { name: name, type: 'steady', rate: rate, duration: dur + 's', maxVUs: vus(rate) }; };
+  var rp = function (name, from, rate, dur) { return { name: name, type: 'ramp', from: from, rate: rate, duration: dur + 's', maxVUs: vus(Math.max(from, rate)) }; };
+  return {
+    smoke: { phases: [st('smoke_steady', 1, 10)] },
+    load: { phases: [rp('rampup_' + half + 'tps', 0, half, 10), st('steady_' + half + 'tps', half, steady)].concat(half < peak ? [rp('rampup_' + peak + 'tps', half, peak, 10), st('steady_' + peak + 'tps', peak, steady)] : []) },
+    stress: { phases: [st('steady_' + peak + 'tps', peak, steady), st('steady_' + peak * 2 + 'tps', peak * 2, steady), st('steady_' + peak * 4 + 'tps', peak * 4, steady)] },
+    spike: { phases: [st('baseline_' + half + 'tps', half, 15), rp('spike_' + spike + 'tps', half, spike, 5), st('spike_hold', spike, 10), rp('recovery_' + half + 'tps', spike, half, 5)] }
+  };
+}
+function rowsNeeded(ph) { return Math.ceil(ph.phases.reduce(function (t, p) { var d = parseFloat(p.duration); return t + (p.type === 'ramp' ? (p.from + p.rate) / 2 * d : p.rate * d); }, 0) * 1.1); }
+function applyFilter() {
+  var f = $('#filter').value.trim().toLowerCase();
+  document.querySelectorAll('#tree li.reqli').forEach(function (li) { li.hidden = !!f && li.dataset.q.indexOf(f) < 0; });
+  document.querySelectorAll('#tree li:not(.reqli)').forEach(function (li) { li.hidden = !!f && !li.querySelector('li.reqli:not([hidden])'); });
+}
+
+/* ------------------------------------------------------------------ variables */
+function varMap() {
+  var m = {};
+  var add = function (v) { if (v && v.key && v.enabled !== false && !v.disabled) m[v.key] = { value: textOf(v.value), secret: v.type === 'secret' }; };
+  if (S.col) (S.col.variable || []).forEach(add);
+  if (S.env) (S.env.values || []).forEach(add);
+  return m;
+}
+
+/* ------------------------------------------------------------------ Postman script parsing */
+function tailToPath(tail) {
+  var parts = [];
+  tail.replace(/\.([A-Za-z_$][\w$]*)|\[(\d+)\]|\[['"]([^'"]+)['"]\]/g, function (_, a, b, c) { parts.push(a || b || c); return ''; });
+  return parts.join('.');
+}
+function scriptOf(events, kind) {
+  return events.filter(function (e) { return e.listen === kind && e.script; }).map(function (e) {
+    var x = e.script.exec; return Array.isArray(x) ? x.join('\n') : textOf(x);
+  }).join('\n');
+}
+function parseTests(text) {
+  var out = { statuses: [], texts: [], textVars: [], jsonEq: [], extracts: [], p95: null, left: [] };
+  if (!text.trim()) return out;
+  var jsonVars = {}, m, reJ = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*pm\.response\.json\(\)/g;
+  while ((m = reJ.exec(text))) jsonVars[m[1]] = true;
+  var TAIL = '((?:\\.[A-Za-z_$][\\w$]*|\\[\\d+\\]|\\[[\'"][^\'"]+[\'"]\\])*)';
+  var reSet = /pm\.(?:environment|collectionVariables|globals|variables)\.set\(\s*(['"])([^'"]+)\1\s*,\s*(.+?)\s*\)\s*;?\s*(?:\}\s*\)\s*;?)?\s*$/;
+  var reSrc = new RegExp('^(pm\\.response\\.json\\(\\)|[A-Za-z_$][\\w$]*)' + TAIL + '$');
+  var reEq = new RegExp('pm\\.expect\\(\\s*([A-Za-z_$][\\w$]*)' + TAIL + '\\s*\\)\\.to\\.(?:eql|equal|eq)\\(\\s*(.+?)\\s*\\)');
+  text.split('\n').forEach(function (raw) {
+    var line = raw.trim(), hit = false, mm;
+    if (!line || /^\/\//.test(line) || /^[})\];,\s]*$/.test(line) || /^console\./.test(line)) return;
+    if (/^(?:const|let|var)\s+[\w$]+\s*=\s*pm\.response\.json\(\)\s*;?$/.test(line)) return;
+    if ((mm = reSet.exec(line))) {
+      var s = reSrc.exec(mm[3]);
+      if (s && (s[1] === 'pm.response.json()' || jsonVars[s[1]]) && tailToPath(s[2])) { out.extracts.push({ name: mm[2], path: tailToPath(s[2]) }); hit = true; }
+    }
+    if ((mm = /pm\.response\.to\.have\.status\(\s*(\d+)\s*\)/.exec(line)) || (mm = /pm\.expect\(\s*pm\.response\.code\s*\)\.to\.(?:eql|equal|eq)\(\s*(\d+)\s*\)/.exec(line)) ||
+        (mm = /pm\.response\.code\s*===?\s*(\d+)/.exec(line))) { out.statuses.push(+mm[1]); hit = true; }
+    if (/pm\.response\.to\.be\.ok\b/.test(line)) { out.statuses.push(200); hit = true; }
+    if ((mm = /pm\.expect\(\s*pm\.response\.text\(\)\s*\)\.to\.(?:include|contain|contains)\(\s*(['"])(.*?)\1\s*\)/.exec(line))) { out.texts.push(mm[2]); hit = true; }
+    if ((mm = /pm\.expect\(\s*pm\.response\.text\(\)\s*\)\.to\.(?:include|contain|contains)\(\s*pm\.(?:environment|collectionVariables|variables)\.get\(\s*(['"])([^'"]+)\1\s*\)\s*\)/.exec(line))) { out.textVars.push(mm[2]); hit = true; }
+    if ((mm = reEq.exec(line)) && jsonVars[mm[1]] && tailToPath(mm[2])) {
+      var lit = mm[3], v = null;
+      if (/^(['"]).*\1$/.test(lit)) v = JSON.stringify(lit.slice(1, -1)); else if (/^-?\d+(\.\d+)?$|^(true|false|null)$/.test(lit)) v = lit;
+      if (v !== null) { out.jsonEq.push({ path: tailToPath(mm[2]), value: v }); hit = true; }
+    }
+    if ((mm = /pm\.expect\(\s*pm\.response\.responseTime\s*\)\.to\.be\.(?:below|lessThan)\(\s*(\d+)\s*\)/.exec(line))) { out.p95 = +mm[1]; hit = true; }
+    if (hit) return;
+    if (/^pm\.test\(.*(?:function\s*\([^)]*\)|=>)\s*\{\s*$/.test(line)) return;
+    if (/^(?:const|let|var)\s+[\w$]+\s*=\s*pm\.(?:environment|collectionVariables|variables)\.get\(/.test(line)) return;
+    out.left.push(line.length > 150 ? line.slice(0, 147) + '...' : line);
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------------ analyse one request */
+function analyse(r, opt, vm, warn) {
+  var rq = r.req, a = { r: r, method: r.method, url: r.url, headers: [], body: null, hdrWarn: [] };
+  a.headers = (rq.header || []).filter(function (h) { return h.key && !h.disabled; }).map(function (h) { return { k: h.key, v: textOf(h.value) }; });
+  var type = r.auth && r.auth.type, hasAuthHdr = a.headers.some(function (h) { return h.k.toLowerCase() === 'authorization'; });
+  var wants = (type && type !== 'noauth') || hasAuthHdr;
+  a.useFw = opt.auth === 'framework' && !!wants;
+  if (a.useFw) {
+    a.headers = a.headers.filter(function (h) { return h.k.toLowerCase() !== 'authorization'; });
+    if (type && type !== 'bearer') warn('"' + r.name + '" uses ' + type + ' auth; the framework applies a Bearer token obtained from AUTH_PATH. Switch Authorization to "Keep Postman auth" if that is wrong.');
+  } else if (opt.auth === 'keep' && !hasAuthHdr && type) {
+    var grab = function (arr, k) { var x = (arr || []).filter(function (i) { return i.key === k; })[0]; return x ? textOf(x.value) : ''; };
+    if (type === 'bearer') a.headers.push({ k: 'Authorization', v: 'Bearer ' + grab(r.auth.bearer, 'token') });
+    else if (type === 'apikey') { if (grab(r.auth.apikey, 'in') === 'query') warn('"' + r.name + '": API key in query string is not converted.'); else a.headers.push({ k: grab(r.auth.apikey, 'key'), v: grab(r.auth.apikey, 'value') }); }
+    else if (type !== 'noauth') warn('"' + r.name + '": ' + type + ' auth is not converted. Add the header by hand.');
+  }
+  // body
+  var b = rq.body;
+  if (b && b.mode) {
+    if (b.mode === 'raw') {
+      var lang = b.options && b.options.raw && b.options.raw.language;
+      if (textOf(b.raw).trim()) a.body = { kind: 'raw', text: b.raw, json: lang === 'json' };
+    } else if (b.mode === 'urlencoded') {
+      a.body = { kind: 'form', entries: (b.urlencoded || []).filter(function (e) { return e.key && !e.disabled; }).map(function (e) { return { k: e.key, v: textOf(e.value) }; }) };
+    } else if (b.mode === 'formdata') {
+      var rows = (b.formdata || []).filter(function (e) { return e.key && !e.disabled; });
+      if (rows.some(function (e) { return e.type === 'file'; })) warn('"' + r.name + '": file fields in form-data are skipped. Use http.file() in the script.');
+      a.body = { kind: 'form', entries: rows.filter(function (e) { return e.type !== 'file'; }).map(function (e) { return { k: e.key, v: textOf(e.value) }; }), multipart: true };
+      warn('"' + r.name + '": form-data is sent URL-encoded by k6 unless a field uses http.file().');
+    } else if (b.mode === 'graphql') {
+      a.body = { kind: 'gql', query: textOf(b.graphql && b.graphql.query), variables: textOf(b.graphql && b.graphql.variables) };
+    } else warn('"' + r.name + '": body mode "' + b.mode + '" is not converted.');
+  }
+  if (a.body && (a.body.json || a.body.kind === 'gql') && !a.headers.some(function (h) { return h.k.toLowerCase() === 'content-type'; })) a.headers.push({ k: 'Content-Type', v: 'application/json' });
+  // scripts
+  var t = parseTests(scriptOf(r.events, 'test')); a.t = t;
+  var pre = scriptOf(r.events, 'prerequest').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^\/\//.test(l); });
+  a.pre = pre;
+  if (pre.length) warn('"' + r.name + '": pre-request script not converted (see TODO in the script).');
+  if (t.left.length) warn('"' + r.name + '": ' + t.left.length + ' line(s) of the test script were not converted (see TODO in the script).');
+  // default checks for requests without Postman assertions
+  a.defStatus = null; a.defText = null; a.sampleNote = '';
+  if (opt.defChecks) {
+    var ex = r.example;
+    if (!t.statuses.length) a.defStatus = (ex && ex.code) || opt.status;
+    var st = a.defStatus || t.statuses[0];
+    if (!(t.texts.length || t.textVars.length || t.jsonEq.length) && st !== 204 && st !== 304 && r.method !== 'HEAD') {
+      var d = sampleFrom(ex); a.defText = d || opt.text || null;
+      a.sampleNote = d ? 'first field of the saved example response' : 'sample text, replace with a value this response really contains';
+    }
+  }
+  // variables referenced
+  var blob = JSON.stringify([a.url, a.headers, a.body]) + t.textVars.map(function (n) { return '{{' + n + '}}'; }).join(''); a.used = {};
+  blob.replace(/\{\{\s*([^}]+?)\s*\}\}/g, function (_, n) { a.used[n] = true; return ''; });
+  return a;
+}
+
+/* ------------------------------------------------------------------ code generation */
+function buildScript(infos, opt, vm, meta) {
+  var extractedIn = {}; infos.forEach(function (a) { a.t.extracts.forEach(function (e) { extractedIn[e.name] = true; }); });
+  var usedStatic = {}, dataUsed = false, needJv = false, needAuth = false, unknown = {};
+  var dataSet = {}; opt.data.forEach(function (f) { dataSet[f] = true; });
+  var ref = function (name) {
+    if (name.charAt(0) === '$') { if (DYN[name]) return DYN[name]; unknown[name] = 'dyn'; return "''"; }
+    if (dataSet[name] && !extractedIn[name]) { dataUsed = true; return isIdent(name) ? 'user.' + name : 'user[' + q(name) + ']'; }
+    usedStatic[name] = true; return isIdent(name) ? 'vars.' + name : 'vars[' + q(name) + ']';
+  };
+  var esc = function (s) { return s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${'); };
+  var tpl = function (s) { return esc(s).replace(/\{\{\s*([^}]+?)\s*\}\}/g, function (_, n) { return '${' + ref(n) + '}'; }); };
+  var T = function (s) { return (/\{\{/.test(s) || /\n/.test(s)) ? '`' + tpl(s) + '`' : q(s); };
+
+  var out = [];
+  infos.forEach(function (a, idx) {
+    var P = '  ', L = [];
+    var group = (a.r.path.concat(a.r.name)).join(' / ');
+    var needsGuard = false;
+    a.t.extracts.forEach(function (e) {
+      for (var j = idx + 1; j < infos.length; j++) if (infos[j].used[e.name]) needsGuard = true;
+    });
+    L.push(P + '// ' + a.method + ' ' + a.url);
+    a.pre.slice(0, 6).forEach(function (l) { L.push(P + '// TODO (pre-request script, not converted): ' + l); });
+    L.push(P + 'group(' + q(group) + ', function () {');
+    var body = 'null';
+    if (a.body) {
+      if (a.body.kind === 'raw') { L.push(P + '  const payload = ' + T(a.body.text) + ';'); body = 'payload'; }
+      else if (a.body.kind === 'form') {
+        L.push(P + '  const payload = {'); a.body.entries.forEach(function (e) { L.push(P + '    ' + q(e.k) + ': ' + T(e.v) + ','); }); L.push(P + '  };'); body = 'payload';
+      } else if (a.body.kind === 'gql') {
+        var vars = a.body.variables.trim();
+        L.push(P + '  const payload = JSON.stringify({ query: ' + T(a.body.query) + (vars ? ', variables: JSON.parse(' + T(vars) + ')' : '') + ' });'); body = 'payload';
+      }
+    }
+    var hdr = a.headers.map(function (h) { return q(h.k) + ': ' + T(h.v); });
+    var H;
+    if (a.useFw) { needAuth = true; H = hdr.length ? 'Object.assign({}, auth, { ' + hdr.join(', ') + ' })' : 'auth'; }
+    else H = hdr.length ? '{ ' + hdr.join(', ') + ' }' : null;
+    var params = '{ ' + (H ? 'headers: ' + H + ', ' : '') + 'tags: { name: ' + q(a.txn) + ' } }';
+    var url = T(a.url), call;
+    switch (a.method) {
+      case 'GET': call = 'http.get(' + url + ', ' + params + ')'; break;
+      case 'HEAD': call = 'http.head(' + url + ', ' + params + ')'; break;
+      case 'DELETE': call = 'http.del(' + url + ', ' + body + ', ' + params + ')'; break;
+      case 'POST': call = 'http.post(' + url + ', ' + body + ', ' + params + ')'; break;
+      case 'PUT': call = 'http.put(' + url + ', ' + body + ', ' + params + ')'; break;
+      case 'PATCH': call = 'http.patch(' + url + ', ' + body + ', ' + params + ')'; break;
+      case 'OPTIONS': call = 'http.options(' + url + ', ' + body + ', ' + params + ')'; break;
+      default: call = 'http.request(' + q(a.method) + ', ' + url + ', ' + body + ', ' + params + ')';
+    }
+    L.push(P + '  const res = ' + call + ';');
+    a.t.extracts.forEach(function (e) { L.push(P + '  ' + (isIdent(e.name) ? 'vars.' + e.name : 'vars[' + q(e.name) + ']') + ' = fw.extract(res, ' + q(e.path) + ');'); });
+    var checks = [], seen = {};
+    var addCheck = function (label, fn) { if (!seen[label]) { seen[label] = 1; checks.push(P + '    ' + q(label) + ': ' + fn + ','); } };
+    (a.defStatus ? [a.defStatus] : a.t.statuses).forEach(function (s) { addCheck('status is ' + s, '(r) => r.status === ' + s); });
+    if (a.defText) addCheck('body contains ' + a.defText, '(r) => r.body.includes(' + q(a.defText) + ')');
+    a.t.texts.forEach(function (s) { addCheck('body contains ' + s, '(r) => r.body.includes(' + q(s) + ')'); });
+    a.t.textVars.forEach(function (n) { addCheck('body contains {{' + n + '}}', '(r) => r.body.includes(String(' + ref(n) + '))'); });
+    a.t.jsonEq.forEach(function (j) { needJv = true; addCheck(j.path + ' equals ' + j.value, '(r) => jv(r, ' + q(j.path) + ') === ' + j.value); });
+    var corr = a.t.extracts.map(function (e) { return (isIdent(e.name) ? 'vars.' + e.name : 'vars[' + q(e.name) + ']') + ' !== null'; });
+    if (!checks.length) checks.push(P + "    'status is 2xx or 3xx': (r) => r.status >= 200 && r.status < 400,");
+    if (a.defText) L.push(P + '  // sample text check (' + a.sampleNote + '): ' + q(a.defText));
+    L.push(P + '  fw.verify(res, ' + q(a.txn) + ', {'); checks.forEach(function (c) { L.push(c); });
+    L.push(P + '  }' + (corr.length ? ', ' + corr.join(' && ') : '') + ');');
+    L.push(P + '});');
+    a.t.left.slice(0, 6).forEach(function (l) { L.push(P + '// TODO (test script, not converted): ' + l); });
+    if (needsGuard) {
+      var names = a.t.extracts.filter(function (e) { return infos.slice(idx + 1).some(function (x) { return x.used[e.name]; }); });
+      L.push(P + 'if (' + names.map(function (e) { return (isIdent(e.name) ? 'vars.' + e.name : 'vars[' + q(e.name) + ']') + ' === null'; }).join(' || ') + ') return; // correlation failed, already reported');
+    }
+    out.push(L.join('\n'));
+  });
+
+  // header, VARS
+  var names = Object.keys(usedStatic).concat(Object.keys(extractedIn).filter(function (n) { return !usedStatic[n]; }));
+  var varLines = [];
+  names.forEach(function (n) {
+    var key = isIdent(n) ? n : q(n), info = vm[n], val;
+    if (n === opt.base) val = '__ENV.BASE_URL || ' + q(info ? info.value : '');
+    else if (extractedIn[n]) val = info && info.value ? q(info.value) : 'null';
+    else if (!info) { val = '__ENV[' + q(n) + "] || ''"; unknown[n] = 'var'; }
+    else if (info.secret) val = '__ENV[' + q(n) + "] || ''";
+    else val = q(info.value);
+    varLines.push('  ' + key + ': ' + val + ',');
+  });
+  var head = [
+    '// Generated from Postman collection ' + q(meta.collection) + (meta.env ? ' with environment ' + q(meta.env) : '') + '.',
+    '// Run: ' + meta.run,
+    "import http from 'k6/http';", "import { group } from 'k6';", "import { fw } from './framework.js';", '',
+    'export const options = fw.options();', ''];
+  if (varLines.length) { head.push('// Collection / environment variables. Secrets and unknown values are read from -e NAME=value.'); head.push('const VARS = {'); head = head.concat(varLines); head.push('};'); head.push(''); }
+  if (needJv) { head.push('const jv = (r, p) => { try { return fw.jsonPath(r.json(), p); } catch (e) { return undefined; } };'); head.push(''); }
+  head.push('export default function () {');
+  head.push('  const vars = ' + (varLines.length ? 'Object.assign({}, VARS)' : '{}') + '; // fresh copy per iteration');
+  if (dataUsed) head.push('  const user = fw.data.row(); // unique / random row from the framework data settings');
+  if (needAuth) { head.push('  const auth = fw.auth.headers(); // bearer token (login is a framework transaction)'); head.push('  if (!auth) return;'); }
+  head.push('');
+  var tail = ['}', '', 'export function handleSummary(data) {', '  return fw.handleSummary(data);', '}', ''];
+  return { code: head.join('\n') + '\n' + out.join('\n\n') + '\n' + tail.join('\n'), unknown: unknown, extractedIn: extractedIn };
+}
+
+function buildSla(txns, opt) {
+  var o = { _comment: 'Generated by Postman to k6. Edit thresholds freely. Rates in profiles are TOTAL TPS across machines.', transactions: {} };
+  txns.forEach(function (t) {
+    var p95 = t.p95 || opt.p95, p90 = Math.min(opt.p90, p95);
+    o.transactions[t.name] = { p90: p90, p95: p95, maxErrorPct: opt.err };
+  });
+  if (opt.profiles) o.profiles = makeProfiles(opt.peak, opt.steady);
+  return JSON.stringify(o, null, 2) + '\n';
+}
+
+/* ------------------------------------------------------------------ generate */
+function readOpts() {
+  return { mode: document.querySelector('input[name=mode]:checked').value, base: $('#baseVar').value, auth: $('#authMode').value,
+    data: $('#dataFields').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+    dataMode: $('#dataMode').value, onExhaust: $('#onExhaust').value, status: +$('#expStatus').value || 200, text: $('#sampleText').value, defChecks: $('#defChecks').checked, peak: +$('#peakTps').value || 10, steady: +$('#steadySec').value || 20,
+    p90: +$('#slaP90').value || 500, p95: +$('#slaP95').value || 800, err: isNaN(parseFloat($('#slaErr').value)) ? 2 : parseFloat($('#slaErr').value), profiles: $('#incProfiles').checked };
+}
+function generate() {
+  var hint = $('#modeHint'), mode = document.querySelector('input[name=mode]:checked').value;
+  hint.textContent = mode === 'single' ? 'Requests run in collection order inside one iteration, so values extracted from one response (an id, a token) feed the next.'
+    : 'Each request gets its own test_*.js and sla_*.json, so you can load one endpoint on its own. Values it needs from other requests must be supplied with -e.';
+  var warns = [], seenW = {}; var warn = function (m) { if (!seenW[m]) { seenW[m] = 1; warns.push(m); } };
+  if (!S.col) { S.files = []; return render(warns); }
+  var opt = readOpts(), vm = varMap();
+  var sel = S.reqs.filter(function (r) { return S.sel.has(r.id); });
+  if (!sel.length) { S.files = []; return render(warns); }
+  if (S.col.event && S.col.event.some(function (e) { return e.script && textOf(e.script.exec).trim(); })) warn('Collection-level scripts are not converted.');
+  var infos = sel.map(function (r) { return analyse(r, opt, vm, warn); });
+  var anyAuth = infos.some(function (a) { return a.useFw; });
+  var n = anyAuth ? 2 : 1, used = {};
+  infos.forEach(function (a) {
+    var base = String(a.r.name).replace(/[^A-Za-z0-9_.\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'request';
+    var nm = (n < 10 ? '0' + n : '' + n) + '_' + base; n++;
+    while (used[nm]) nm += '_x'; used[nm] = 1; a.txn = nm;
+  });
+  var colName = (S.col.info && S.col.info.name) || S.colFile || 'collection', envName = S.env ? (S.env.name || S.envFile) : '';
+  var files = [], unknown = {};
+  var baseVal = opt.base && vm[opt.base] ? vm[opt.base].value : '';
+  var loginReq = S.reqs.filter(function (r) { return r.login; })[0], loginHint = '';
+  if (anyAuth) {
+    var path = loginReq ? loginReq.url.replace(/^\{\{[^}]+\}\}/, '').replace(/^https?:\/\/[^/]+/, '') : '/auth/login';
+    var tp = 'token';
+    if (loginReq) { var lt = parseTests(scriptOf(loginReq.events, 'test')); if (lt.extracts.length) tp = lt.extracts[0].path; }
+    loginHint = 'AUTH_PATH=' + (path || '/auth/login') + ' TOKEN_PATH=' + tp + ' AUTH_USER=<user> AUTH_PASS=<pass> ';
+    warn('Framework login posts {"username","password"} to AUTH_PATH and reads the token at TOKEN_PATH. Check this matches your login request' + (loginReq ? ' ("' + loginReq.name + '")' : '') + '.');
+  }
+  var dataEnv = (S.csv ? 'DATA_FILE=' + S.csv.name + ' ' : '') + (opt.dataMode === 'random' ? 'DATA_MODE=random ' : '') + (opt.dataMode === 'unique' && opt.onExhaust === 'abort' ? 'ON_EXHAUST=abort ' : '');
+  var envs = (opt.base ? 'BASE_URL=' + (baseVal || '<url>') + ' ' : '') + loginHint + dataEnv;
+  if (S.csv && opt.dataMode === 'unique') {
+    var P = makeProfiles(opt.peak, opt.steady), short = Object.keys(P).filter(function (k) { return rowsNeeded(P[k]) > S.csv.n; });
+    if (short.length) warn('The CSV has ' + S.csv.n + ' rows. In unique mode the ' + short.map(function (k) { return k + ' profile needs about ' + rowsNeeded(P[k]); }).join(', ') + ' rows, so rows will be ' + (opt.onExhaust === 'abort' ? 'used up and the test aborted' : 'recycled') + '. Add rows or choose Random.');
+  }
+  if (S.csv) { var used = {}; infos.forEach(function (a) { Object.keys(a.used).forEach(function (u) { used[u] = 1; }); }); var idle = S.csv.cols.filter(function (c) { return !used[c]; }); if (idle.length) warn('CSV columns not referenced by the selected requests: ' + idle.join(', ') + '.'); }
+  var runLines = [];
+  if (opt.mode === 'single') {
+    var run = 'PROFILE=smoke ' + envs + 'k6 run test.js';
+    var res = buildScript(infos, opt, vm, { collection: colName, env: envName, run: run });
+    files.push({ name: 'test.js', text: res.code }); Object.assign(unknown, res.unknown);
+    var txns = (anyAuth ? [{ name: '01_Login' }] : []).concat(infos.map(function (a) { return { name: a.txn, p95: a.t.p95 }; }));
+    files.push({ name: 'sla.json', text: buildSla(txns, opt) });
+    runLines.push('# one machine, smoke profile', run, '', '# other profiles: PROFILE=load | stress | spike', '# several machines: add SHARD_COUNT=3 SHARD_INDEX=0..2 MACHINE_ID=host-N RUN_ID=run1, then: node merge.js ./reports', '# more detail in the log: LOG_PASS=true  --log-output=file=errors.log');
+  } else {
+    infos.forEach(function (a) {
+      var s = slug(a.txn.replace(/^\d+_/, '')), tf = 'test_' + s + '.js', sf = 'sla_' + s + '.json';
+      var run = 'SLA_FILE=./' + sf + ' PROFILE=smoke ' + envs + 'k6 run ' + tf;
+      var res = buildScript([a], opt, vm, { collection: colName, env: envName, run: run });
+      files.push({ name: tf, text: res.code }); Object.assign(unknown, res.unknown);
+      Object.keys(a.used).forEach(function (u) { if (u.charAt(0) !== '$' && !vm[u] && opt.data.indexOf(u) < 0) warn('"' + a.r.name + '" needs {{' + u + '}}; pass it with -e ' + u + '=... (another request would normally set it).'); });
+      files.push({ name: sf, text: buildSla((anyAuth && a.useFw ? [{ name: '01_Login' }] : []).concat([{ name: a.txn, p95: a.t.p95 }]), opt) });
+      runLines.push(run);
+    });
+  }
+  Object.keys(unknown).forEach(function (k) {
+    if (unknown[k] === 'dyn') warn('Postman dynamic variable {{' + k + '}} has no faker equivalent yet; an empty string is used.');
+    else if (opt.mode === 'single') warn('Variable {{' + k + '}} has no value in the collection or environment; it is read from -e ' + k + '=value.');
+  });
+  S.run = runLines.join('\n');
+  if (S.active >= files.length) S.active = 0;
+  S.files = files; render(warns);
+}
+
+/* ------------------------------------------------------------------ output */
+function render(warns) {
+  var has = S.files.length > 0;
+  $('#outEmpty').hidden = has; $('#outWrap').hidden = !has; $('#runCard').hidden = !has;
+  if (!has) { $('#outEmpty').textContent = S.col ? 'Tick at least one request.' : 'Nothing to show yet. Load the sample to see what you get.'; return; }
+  var w = $('#warns'); w.textContent = ''; w.hidden = !warns.length;
+  warns.forEach(function (m) { w.append(el('li', '', m)); });
+  var tabs = $('#tabs'); tabs.textContent = '';
+  S.files.forEach(function (f, i) {
+    var b = el('button', 'tab', f.name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === S.active ? 'true' : 'false');
+    b.addEventListener('click', function () { S.active = i; render(warns); }); tabs.append(b);
+  });
+  var f = S.files[S.active];
+  $('#code').textContent = f.text;
+  $('#codeMeta').textContent = f.text.split('\n').length - 1 + ' lines · ' + f.name;
+  $('#runCmds').textContent = S.run;
+  var ext = f.name.split('.').pop(); getDL().then(function (dl) { $('#btnSave').hidden = !!dl && ext === 'js'; });
+  $('#btnZip').hidden = typeof JSZip === 'undefined' && S.files.length > 1;
+}
+var dlP = null;
+function getDL() {
+  if (!dlP) dlP = (window.claude && window.claude.use ? window.claude.use('downloads') : Promise.resolve(null)).catch(function () { return null; });
+  return dlP;
+}
+function saveBlobLocal(name, data) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain' })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+}
+function save(name, data) {
+  return getDL().then(function (dl) {
+    if (!dl) { saveBlobLocal(name, data); return toast('Saved ' + name); }
+    return dl.save({ filename: name, data: data }).then(function () { toast('Saved ' + name); }, function (e) {
+      if (e && e.code === 'declined') return;
+      toast(e && e.code === 'rejected_extension' ? 'This file type cannot be saved here. Use Copy or Save all (.zip).' : 'Could not save the file.');
+    });
+  });
+}
+function copyText(text) {
+  var done = function () { toast('Copied'); };
+  var fallback = function () { var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Select the text and copy it manually.'); } t.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+/* ------------------------------------------------------------------ wiring */
+function wireDrop(id, inputId) {
+  var d = $(id), i = $(inputId);
+  i.addEventListener('change', function () { readFiles(i.files); i.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) { d.addEventListener(ev, function (e) { e.preventDefault(); d.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { d.addEventListener(ev, function () { d.classList.remove('over'); }); });
+  d.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files) readFiles(e.dataTransfer.files); });
+}
+wireDrop('#dropCol', '#fileCol'); wireDrop('#dropEnv', '#fileEnv'); wireDrop('#dropCsv', '#fileCsv');
+$('#btnSample').addEventListener('click', function () { S.env = SAMPLE_ENV; S.envFile = 'sample env'; ingest(JSON.parse(JSON.stringify(SAMPLE_COL)), 'sample collection'); ingestCsv(SAMPLE_CSV, 'users.csv'); });
+$('#btnClearCsv').addEventListener('click', function () { S.csv = null; $('#dataFields').value = 'firstName,lastName,email,phone'; refreshSlots(); generate(); });
+$('#btnClearEnv').addEventListener('click', function () { S.env = null; refreshSlots(); generate(); });
+$('#selAll').addEventListener('click', function () { S.reqs.forEach(function (r) { S.sel.add(r.id); }); sync(); });
+$('#selNone').addEventListener('click', function () { S.sel.clear(); sync(); });
+$('#filter').addEventListener('input', applyFilter);
+['#baseVar', '#authMode', '#dataFields', '#dataMode', '#onExhaust', '#expStatus', '#sampleText', '#defChecks', '#peakTps', '#steadySec', '#slaP90', '#slaP95', '#slaErr', '#incProfiles'].forEach(function (s) { $(s).addEventListener('input', generate); $(s).addEventListener('change', generate); });
+document.querySelectorAll('input[name=mode]').forEach(function (r) { r.addEventListener('change', function () { S.active = 0; generate(); }); });
+$('#btnCopy').addEventListener('click', function () { copyText(S.files[S.active].text); });
+$('#btnCopyRun').addEventListener('click', function () { copyText(S.run); });
+$('#btnSave').addEventListener('click', function () { var f = S.files[S.active]; save(f.name, f.text); });
+$('#btnZip').addEventListener('click', function () {
+  if (typeof JSZip === 'undefined') { toast('Zip library did not load. Copy the files instead.'); return; }
+  var z = new JSZip(); S.files.forEach(function (f) { z.file(f.name, f.text); });
+  z.generateAsync({ type: 'blob' }).then(function (blob) { save('k6-' + slug((S.col.info && S.col.info.name) || 'collection') + '.zip', blob); });
+});
+document.addEventListener('dragover', function (e) { e.preventDefault(); }); document.addEventListener('drop', function (e) { e.preventDefault(); });
+render([]);
+})();
+</script>
+</body></html>

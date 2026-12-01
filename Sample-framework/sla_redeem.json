@@ -1,0 +1,23 @@
+{
+  "transactions": {
+    "01_Redeem":   { "p90": 600, "p95": 900, "maxErrorPct": 1 },
+    "02_GetStatus": { "p90": 300, "p95": 500, "maxErrorPct": 1 },
+    "03_Unredeem": { "p90": 600, "p95": 900, "maxErrorPct": 1 }
+  },
+  "profiles": {
+    "smoke":  { "phases": [ { "name": "smoke_steady", "type": "steady", "rate": 1, "duration": "10s", "maxVUs": 5 } ] },
+    "load":   { "phases": [
+      { "name": "rampup_5tps",  "type": "ramp",   "from": 0, "rate": 5,  "duration": "10s", "maxVUs": 50 },
+      { "name": "steady_5tps",  "type": "steady", "rate": 5,  "duration": "30s", "maxVUs": 50 },
+      { "name": "rampup_10tps", "type": "ramp",   "from": 5, "rate": 10, "duration": "10s", "maxVUs": 100 },
+      { "name": "steady_10tps", "type": "steady", "rate": 10, "duration": "30s", "maxVUs": 100 } ] },
+    "stress": { "phases": [
+      { "name": "steady_10tps", "type": "steady", "rate": 10, "duration": "30s", "maxVUs": 100 },
+      { "name": "steady_20tps", "type": "steady", "rate": 20, "duration": "30s", "maxVUs": 200 },
+      { "name": "steady_40tps", "type": "steady", "rate": 40, "duration": "30s", "maxVUs": 400 } ] },
+    "spike":  { "phases": [
+      { "name": "baseline_5tps", "type": "steady", "rate": 5,  "duration": "15s", "maxVUs": 300 },
+      { "name": "spike_60tps",   "type": "ramp",   "from": 5, "rate": 60, "duration": "5s", "maxVUs": 300 },
+      { "name": "recovery_5tps", "type": "ramp",   "from": 60, "rate": 5, "duration": "5s", "maxVUs": 300 } ] }
+  }
+}

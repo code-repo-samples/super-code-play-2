@@ -1,0 +1,24 @@
+{
+  "transactions": {
+    "01_CreateProgram": { "p90": 800, "p95": 1200, "maxErrorPct": 1 },
+    "02_CreateRelease": { "p90": 800, "p95": 1200, "maxErrorPct": 1 },
+    "03_CreateLot":     { "p90": 800, "p95": 1200, "maxErrorPct": 1 },
+    "04_CreateBatch":   { "p90": 800, "p95": 1200, "maxErrorPct": 1 },
+    "05_SubmitBatch":   { "p90": 1000, "p95": 1500, "maxErrorPct": 1 }
+  },
+  "profiles": {
+    "smoke":  { "phases": [ { "name": "smoke_steady", "type": "steady", "rate": 1, "duration": "10s", "maxVUs": 5 } ] },
+    "load":   { "phases": [
+      { "name": "rampup_2tps", "type": "ramp",   "from": 0, "rate": 2, "duration": "10s", "maxVUs": 50 },
+      { "name": "steady_2tps", "type": "steady", "rate": 2, "duration": "60s", "maxVUs": 50 },
+      { "name": "steady_5tps", "type": "steady", "rate": 5, "duration": "60s", "maxVUs": 100 } ] },
+    "stress": { "phases": [
+      { "name": "steady_5tps",  "type": "steady", "rate": 5,  "duration": "30s", "maxVUs": 100 },
+      { "name": "steady_10tps", "type": "steady", "rate": 10, "duration": "30s", "maxVUs": 200 },
+      { "name": "steady_20tps", "type": "steady", "rate": 20, "duration": "30s", "maxVUs": 400 } ] },
+    "spike":  { "phases": [
+      { "name": "baseline_2tps", "type": "steady", "rate": 2,  "duration": "15s", "maxVUs": 300 },
+      { "name": "spike_30tps",   "type": "ramp",   "from": 2, "rate": 30, "duration": "5s", "maxVUs": 300 },
+      { "name": "recovery_2tps", "type": "ramp",   "from": 30, "rate": 2, "duration": "5s", "maxVUs": 300 } ] }
+  }
+}
