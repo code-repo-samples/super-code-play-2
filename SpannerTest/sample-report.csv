@@ -1,0 +1,35 @@
+﻿transaction,api_call,window,table,operation,key,column,spanner_type,expected,actual,before,change,result,note
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,OrderId,STRING(36),ord-1,ord-1,,,MATCH,primary key
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,CustomerId,STRING(36),cus-9,cus-9,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Status,STRING(20),NEW,NEW,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Total,NUMERIC,59.9,59.90,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Quantity,INT64,3,3,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Paid,BOOL,false,false,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Notes,STRING(MAX),,NULL,,,EMPTY,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Tags,ARRAY<STRING(MAX)>,"[""gift"",""fast""]","[""gift"",""fast""]",,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,Meta,JSON,"{""n"":1,""src"":""web""}","{""n"":1,""src"":""web""}",,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,DeliveryDate,DATE,2027-01-15,2027-01-15,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,CreatedAt,TIMESTAMP,within 2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z (+/-5s),2026-12-04T10:00:01.25Z,,,MATCH,written inside this call's time window
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,Orders,insert,OrderId=ord-1,UpdatedAt,TIMESTAMP,$NOT_NULL,2026-12-04T10:00:01.25Z,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",OrderId,STRING(36),ord-1,ord-1,,,MATCH,primary key
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",LineNo,INT64,1,1,,,MATCH,primary key
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",Sku,STRING(30),SKU-A,SKU-A,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",Qty,INT64,1,1,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",Price,FLOAT64,19.95,19.95,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=1",CommitTs,TIMESTAMP,,2026-12-04T10:00:01.25Z,,,POPULATED,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",OrderId,STRING(36),ord-1,ord-1,,,MATCH,primary key
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",LineNo,INT64,2,2,,,MATCH,primary key
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",Sku,STRING(30),SKU-B,SKU-B,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",Qty,INT64,2,2,,,MATCH,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",Price,FLOAT64,,19.975,,,POPULATED,
+Create order,POST /orders,2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z,OrderItems,insert,"OrderId=ord-1, LineNo=2",CommitTs,TIMESTAMP,within 2026-12-04T10:00:00Z .. 2026-12-04T10:00:03Z (+/-5s),2026-12-04T09:00:00Z,,,MISMATCH,written outside this call's time window: it belongs to another call
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,CustomerId,STRING(36),cus-9,cus-9,cus-9,UNCHANGED,MATCH,primary key
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,Email,STRING(100),new@example.com,new@example.com,old@example.com,CHANGED,MATCH,
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,Phone,STRING(30),'+1-555-0100,NULL,NULL,UNCHANGED,MISMATCH,
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,LoyaltyPoints,INT64,,120,120,UNCHANGED,POPULATED,
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,UpdatedAt,TIMESTAMP,within 2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z (+/-5s),2026-12-04T10:05:02Z,2026-11-01T00:00:00Z,CHANGED,MATCH,written inside this call's time window
+Update customer,PUT /customers/cus-9,2026-12-04T10:05:00Z .. 2026-12-04T10:05:03Z,Customers,update,CustomerId=cus-9,Nickname,,$ANY,,,,NO COLUMN,column does not exist in the table
+Cancel payment,DELETE /payments/pay-1,2026-12-04T10:10:00Z .. 2026-12-04T10:10:02Z,Payments,delete,PaymentId=pay-1,(row),,row deleted,row does not exist,,,MATCH,
+Cancel payment,DELETE /payments/pay-1,2026-12-04T10:10:00Z .. 2026-12-04T10:10:02Z,Payments,delete,PaymentId=pay-old,(row),,row deleted,row still exists,,,MISMATCH,found after the DELETE call
+Cancel payment,DELETE /payments/pay-1,2026-12-04T10:10:00Z .. 2026-12-04T10:10:02Z,AuditLog,insert,AuditId=aud-1,(row),,row exists,no row with this key,,,NOT FOUND,
+Cancel payment,DELETE /payments/pay-1,2026-12-04T10:10:00Z .. 2026-12-04T10:10:02Z,Refunds,insert,,(check),,,,,,NOT FOUND,table does not exist in this database

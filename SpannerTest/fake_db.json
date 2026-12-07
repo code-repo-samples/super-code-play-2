@@ -1,0 +1,127 @@
+{
+ "tables": {
+  "Orders": {
+   "columns": {
+    "OrderId": "STRING(36)",
+    "CustomerId": "STRING(36)",
+    "Status": "STRING(20)",
+    "Total": "NUMERIC",
+    "Quantity": "INT64",
+    "Paid": "BOOL",
+    "Notes": "STRING(MAX)",
+    "Tags": "ARRAY<STRING(MAX)>",
+    "Meta": "JSON",
+    "DeliveryDate": "DATE",
+    "CreatedAt": "TIMESTAMP",
+    "UpdatedAt": "TIMESTAMP"
+   },
+   "pk": [
+    "OrderId"
+   ],
+   "rows": [
+    {
+     "OrderId": "ord-1",
+     "CustomerId": "cus-9",
+     "Status": "NEW",
+     "Total": "59.90",
+     "Quantity": 3,
+     "Paid": false,
+     "Notes": null,
+     "Tags": [
+      "gift",
+      "fast"
+     ],
+     "Meta": {
+      "src": "web",
+      "n": 1
+     },
+     "DeliveryDate": "2027-01-15",
+     "CreatedAt": "2026-12-04T10:00:01.250Z",
+     "UpdatedAt": "2026-12-04T10:00:01.250Z"
+    }
+   ]
+  },
+  "OrderItems": {
+   "columns": {
+    "OrderId": "STRING(36)",
+    "LineNo": "INT64",
+    "Sku": "STRING(30)",
+    "Qty": "INT64",
+    "Price": "FLOAT64",
+    "CommitTs": "TIMESTAMP"
+   },
+   "pk": [
+    "OrderId",
+    "LineNo"
+   ],
+   "rows": [
+    {
+     "OrderId": "ord-1",
+     "LineNo": 1,
+     "Sku": "SKU-A",
+     "Qty": 1,
+     "Price": 19.95,
+     "CommitTs": "2026-12-04T10:00:01.250Z"
+    },
+    {
+     "OrderId": "ord-1",
+     "LineNo": 2,
+     "Sku": "SKU-B",
+     "Qty": 2,
+     "Price": 19.975,
+     "CommitTs": "2026-12-04T09:00:00Z",
+     "_visible_after_s": 2
+    }
+   ]
+  },
+  "Customers": {
+   "columns": {
+    "CustomerId": "STRING(36)",
+    "Email": "STRING(100)",
+    "Phone": "STRING(30)",
+    "LoyaltyPoints": "INT64",
+    "UpdatedAt": "TIMESTAMP"
+   },
+   "pk": [
+    "CustomerId"
+   ],
+   "rows": [
+    {
+     "CustomerId": "cus-9",
+     "Email": "new@example.com",
+     "Phone": null,
+     "LoyaltyPoints": 120,
+     "UpdatedAt": "2026-12-04T10:05:02Z"
+    }
+   ]
+  },
+  "Payments": {
+   "columns": {
+    "PaymentId": "STRING(36)",
+    "OrderId": "STRING(36)",
+    "Amount": "NUMERIC"
+   },
+   "pk": [
+    "PaymentId"
+   ],
+   "rows": [
+    {
+     "PaymentId": "pay-old",
+     "OrderId": "ord-0",
+     "Amount": "5"
+    }
+   ]
+  },
+  "AuditLog": {
+   "columns": {
+    "AuditId": "STRING(36)",
+    "Action": "STRING(50)",
+    "Actor": "STRING(50)"
+   },
+   "pk": [
+    "AuditId"
+   ],
+   "rows": []
+  }
+ }
+}

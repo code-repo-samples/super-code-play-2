@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "transactions": [
+  {
+   "name": "Create order",
+   "api": "POST /orders",
+   "start": "2026-12-04T10:00:00Z",
+   "end": "2026-12-04T10:00:03Z",
+   "payload": {
+    "customerId": "cus-9",
+    "status": "NEW",
+    "total": 59.9,
+    "quantity": 3,
+    "tags": [
+     "gift",
+     "fast"
+    ],
+    "meta": {
+     "src": "web",
+     "n": 1
+    },
+    "deliveryDate": "2027-01-15",
+    "items": [
+     {
+      "sku": "SKU-A",
+      "qty": 1
+     },
+     {
+      "sku": "SKU-B",
+      "qty": 2
+     }
+    ]
+   },
+   "checks": [
+    {
+     "table": "Orders",
+     "operation": "insert",
+     "key": {
+      "OrderId": "ord-1"
+     },
+     "commitTimestamp": "CreatedAt",
+     "expected": {
+      "CustomerId": "$payload.customerId",
+      "Status": "$payload.status",
+      "Total": "$payload.total",
+      "Quantity": "$payload.quantity",
+      "Tags": "$payload.tags",
+      "Meta": "$payload.meta",
+      "DeliveryDate": "$payload.deliveryDate",
+      "Paid": false,
+      "UpdatedAt": "$NOT_NULL"
+     }
+    },
+    {
+     "table": "OrderItems",
+     "operation": "insert",
+     "key": [
+      "ord-1",
+      1
+     ],
+     "expected": {
+      "Sku": "$payload.items[0].sku",
+      "Qty": "$payload.items[0].qty",
+      "Price": 19.95
+     }
+    },
+    {
+     "table": "OrderItems",
+     "operation": "insert",
+     "key": {
+      "OrderId": "ord-1",
+      "LineNo": 2
+     },
+     "commitTimestamp": "CommitTs",
+     "expected": {
+      "Sku": "$payload.items[1].sku",
+      "Qty": "$payload.items[1].qty"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Update customer",
+   "api": "PUT /customers/cus-9",
+   "start": "2026-12-04T10:05:00Z",
+   "end": "2026-12-04T10:05:03Z",
+   "payload": {
+    "email": "new@example.com",
+    "phone": "+1-555-0100"
+   },
+   "checks": [
+    {
+     "table": "Customers",
+     "operation": "update",
+     "key": "cus-9",
+     "commitTimestamp": "UpdatedAt",
+     "expected": {
+      "Email": "$payload.email",
+      "Phone": "$payload.phone",
+      "Nickname": "$ANY"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Cancel payment",
+   "api": "DELETE /payments/pay-1",
+   "start": "2026-12-04T10:10:00Z",
+   "end": "2026-12-04T10:10:02Z",
+   "checks": [
+    {
+     "table": "Payments",
+     "operation": "delete",
+     "key": "pay-1"
+    },
+    {
+     "table": "Payments",
+     "operation": "delete",
+     "key": "pay-old"
+    },
+    {
+     "table": "AuditLog",
+     "operation": "insert",
+     "key": "aud-1",
+     "expected": {
+      "Action": "CANCEL"
+     }
+    },
+    {
+     "table": "Refunds",
+     "operation": "insert",
+     "key": "r1",
+     "expected": {}
+    }
+   ]
+  }
+ ]
+}

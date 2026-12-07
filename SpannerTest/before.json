@@ -1,0 +1,9 @@
+{
+ "Customers|{\"CustomerId\": \"cus-9\"}": {
+  "CustomerId": "cus-9",
+  "Email": "old@example.com",
+  "Phone": "NULL",
+  "LoyaltyPoints": "120",
+  "UpdatedAt": "2026-11-01T00:00:00Z"
+ }
+}
