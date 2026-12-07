@@ -1,0 +1,25 @@
+{
+  "_comment": "Which tables each recorded API call writes. Table and column names below are examples: change them to your schema.",
+  "defaults": { "expected": { "CreatedBy": "$NOT_NULL" } },
+
+  "POST /programs": [
+    { "table": "Program", "key": "$response.id", "commitTimestamp": "CreatedAt",
+      "expected": { "Name": "$request.name", "Owner": "$request.owner", "StartDate": "$request.startDate", "EndDate": "$request.endDate", "Party": "$request.party" } }
+  ],
+  "POST /releases": [
+    { "table": "Release", "key": "$response.id", "commitTimestamp": "CreatedAt",
+      "expected": { "Name": "$request.name", "ProgramId": "$query.programId", "ReleaseDate": "$request.releaseDate" } }
+  ],
+  "POST /lots": [
+    { "table": "Lot", "key": "$response.id", "commitTimestamp": "CreatedAt",
+      "expected": { "Name": "$request.name", "ProgramId": "$query.programId", "ReleaseId": "$query.releaseId", "Quantity": "$request.quantity", "ExpiryDate": "$request.expiryDate" } }
+  ],
+  "POST /batches": [
+    { "table": "Batch", "key": "$response.id", "commitTimestamp": "CreatedAt",
+      "expected": { "Name": "$request.name", "ProgramId": "$query.programId", "ReleaseId": "$query.releaseId", "LotId": "$query.lotId", "ScheduledDate": "$request.scheduledDate" } }
+  ],
+  "POST /batches/submit": [
+    { "table": "Batch", "operation": "update", "key": "$query.batchId", "commitTimestamp": "UpdatedAt",
+      "expected": { "Status": "SUBMITTED", "ReleaseId": "$query.releaseId" } }
+  ]
+}
