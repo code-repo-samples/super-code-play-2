@@ -1,0 +1,46 @@
+{
+  "transactions": {
+    "01_CreateProgram": {
+      "p90": 1500,
+      "p95": 2500,
+      "maxErrorPct": 1
+    },
+    "02_GetProgram": {
+      "p90": 500,
+      "p95": 800,
+      "maxErrorPct": 1
+    }
+  },
+  "profiles": {
+    "smoke": {
+      "phases": [
+        {
+          "name": "smoke_steady",
+          "type": "steady",
+          "rate": 1,
+          "duration": "10s",
+          "maxVUs": 5
+        }
+      ]
+    },
+    "load": {
+      "phases": [
+        {
+          "name": "rampup_1tps",
+          "type": "ramp",
+          "from": 0,
+          "rate": 1,
+          "duration": "10s",
+          "maxVUs": 20
+        },
+        {
+          "name": "steady_1tps",
+          "type": "steady",
+          "rate": 1,
+          "duration": "60s",
+          "maxVUs": 20
+        }
+      ]
+    }
+  }
+}

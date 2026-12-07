@@ -1,0 +1,63 @@
+{
+  "_comment": "Example table and column names: change them to your schema.",
+  "POST /programs": [
+    {
+      "table": "Program",
+      "operation": "insert",
+      "key": "$response.id",
+      "commitTimestamp": "CreatedAt",
+      "expected": {
+        "Name": "$request.programSummary.name",
+        "Country": "$request.programSummary.country",
+        "MaxCount": "$request.codeDescriptor.maxCount"
+      }
+    }
+  ],
+  "GET /programs/{programId}": [
+    {
+      "table": "Program",
+      "operation": "read",
+      "key": "$query.programId",
+      "expected": {
+        "Name": "$response.programSummary.name"
+      }
+    }
+  ],
+  "PUT /pincodes/{promo}": [
+    {
+      "table": "Pincode",
+      "operation": "update",
+      "key": "$query.promo",
+      "commitTimestamp": "UpdatedAt",
+      "expected": {
+        "Status": "REDEEMED",
+        "ConsumerId": "$query.consumerId",
+        "TransactionId": "$query.transactionId",
+        "ProgramId": "$query.programId"
+      }
+    }
+  ],
+  "GET /pincodes/{promo}": [
+    {
+      "table": "Pincode",
+      "operation": "read",
+      "key": "$query.promo",
+      "expected": {
+        "Status": "$response.status",
+        "ConsumerId": "$query.consumerId"
+      }
+    }
+  ],
+  "DELETE /pincodes/{promo}": [
+    {
+      "table": "Pincode",
+      "operation": "update",
+      "key": "$query.promo",
+      "commitTimestamp": "UpdatedAt",
+      "expected": {
+        "Status": "AVAILABLE",
+        "ConsumerId": "$NULL"
+      }
+    }
+  ]
+}
