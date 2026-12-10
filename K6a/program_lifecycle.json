@@ -1,0 +1,152 @@
+{
+  "baseUrl": "https://REPLACE-WITH-CODES-API-HOST",
+  "environment": "beta",
+  "workloadType": "stress",
+  "defaultSlaMs": 5000,
+  "csv": {
+    "file": "./data/program_data.csv"
+  },
+  "phases": [
+    {
+      "id": "ramp_up",
+      "name": "Ramp-up",
+      "targetBusinessTps": 5,
+      "duration": "2m",
+      "startTime": "0s",
+      "preAllocatedVUs": 10,
+      "maxVUs": 50
+    },
+    {
+      "id": "steady",
+      "name": "Steady",
+      "targetBusinessTps": 20,
+      "duration": "5m",
+      "startTime": "2m",
+      "preAllocatedVUs": 30,
+      "maxVUs": 100
+    },
+    {
+      "id": "stress",
+      "name": "Stress",
+      "targetBusinessTps": 50,
+      "duration": "5m",
+      "startTime": "7m",
+      "preAllocatedVUs": 60,
+      "maxVUs": 200
+    }
+  ],
+  "transactions": [
+    {
+      "name": "Program Lifecycle",
+      "weight": 100,
+      "slaMs": 5000,
+      "steps": [
+        {
+          "name": "Create Program",
+          "method": "POST",
+          "path": "/api/program-mgmt/programs",
+          "body": {
+            "REPLACE": "WITH_EXACT_PROGRAM_REQUEST_BODY"
+          },
+          "expectId": true,
+          "captureAs": "programId"
+        },
+        {
+          "name": "Create Promotion",
+          "method": "POST",
+          "path": "/api/program-mgmt/programs/{{programId}}/promotions",
+          "body": {
+            "id": "",
+            "name": "TestPromotion-{{runId}}-{{iteration}}",
+            "desc": "PerformanceProgramPromotion",
+            "startDate": "2026-12-10T00:00:00.000Z",
+            "endDate": "2027-02-28T00:00:00.000Z",
+            "programId": "{{programId}}",
+            "localStartTimezone": "UTC",
+            "localEndTimezone": "UTC"
+          },
+          "expectId": true,
+          "captureAs": "promotionId"
+        },
+        {
+          "name": "Create Release",
+          "method": "POST",
+          "path": "REPLACE_WITH_VERIFIED_RELEASE_ENDPOINT",
+          "body": {
+            "REPLACE": "WITH_EXACT_RELEASE_BODY_USING_programId"
+          },
+          "expectId": true,
+          "captureAs": "releaseId"
+        },
+        {
+          "name": "Create Lot",
+          "method": "POST",
+          "path": "REPLACE_WITH_VERIFIED_LOT_ENDPOINT",
+          "body": {
+            "REPLACE": "WITH_EXACT_LOT_BODY_USING_programId_promotionId_releaseId"
+          },
+          "expectId": true,
+          "captureAs": "lotId"
+        },
+        {
+          "name": "Create Batch",
+          "method": "POST",
+          "path": "REPLACE_WITH_VERIFIED_BATCH_ENDPOINT",
+          "body": {
+            "REPLACE": "WITH_EXACT_BATCH_BODY_USING_programId_releaseId"
+          },
+          "expectId": true,
+          "captureAs": "batchId"
+        },
+        {
+          "name": "Dispatch Batch",
+          "method": "POST",
+          "path": "REPLACE_WITH_VERIFIED_DISPATCH_ENDPOINT",
+          "body": {
+            "REPLACE": "EXACT_DISPATCH_BODY_WITHOUT_LOT_IDS"
+          },
+          "expectId": false
+        }
+      ]
+    }
+  ],
+  "thresholds": {
+    "business_transaction_duration": {
+      "p(95)": [
+        "p(95)<5000"
+      ]
+    },
+    "business_transaction_failure_rate": [
+      "rate<0.01"
+    ]
+  },
+  "reporting": {
+    "aggregationIntervalSeconds": 10,
+    "graphs": {
+      "business_tps": true,
+      "transaction_tps": true,
+      "successful_tps": true,
+      "failed_tps": true,
+      "http_requests_per_second": true,
+      "target_vs_achieved_tps": true,
+      "errors_per_second": true,
+      "errors_per_api": true,
+      "error_percentage_per_api": true,
+      "http_4xx_5xx": true,
+      "timeouts_connection_errors": true,
+      "success_vs_failure_per_api": true,
+      "latency_min_max_avg_median_p90_p95_p99": true,
+      "latency_vs_sla": true,
+      "sla_breach_percentage": true,
+      "latency_histogram": true,
+      "active_max_vus": true,
+      "vus_vs_latency": true,
+      "dropped_iterations": true,
+      "completed_iterations": true,
+      "phase_tps_p95_failure_rate": true,
+      "spike_recovery": true,
+      "endurance_degradation": true,
+      "phase_comparison": true
+    }
+  }
+}

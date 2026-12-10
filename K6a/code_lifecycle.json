@@ -1,0 +1,116 @@
+{
+  "baseUrl": "https://mixcodes-gcp.beta.codes.coke.com",
+  "environment": "beta",
+  "workloadType": "load",
+  "defaultSlaMs": 3000,
+  "csv": {
+    "file": "./data/code_data.csv"
+  },
+  "phases": [
+    {
+      "id": "ramp_up",
+      "name": "Ramp-up",
+      "targetBusinessTps": 5,
+      "duration": "2m",
+      "startTime": "0s",
+      "preAllocatedVUs": 10,
+      "maxVUs": 50
+    },
+    {
+      "id": "steady",
+      "name": "Steady",
+      "targetBusinessTps": 20,
+      "duration": "5m",
+      "startTime": "2m",
+      "preAllocatedVUs": 30,
+      "maxVUs": 100
+    },
+    {
+      "id": "stress",
+      "name": "Stress",
+      "targetBusinessTps": 50,
+      "duration": "5m",
+      "startTime": "7m",
+      "preAllocatedVUs": 60,
+      "maxVUs": 200
+    }
+  ],
+  "transaction": {
+    "name": "Code Lifecycle",
+    "slaMs": 3000,
+    "steps": [
+      {
+        "name": "Create Pincode",
+        "method": "POST",
+        "path": "/pcservices/rest/v7/pincodes",
+        "body": {
+          "REPLACE": "WITH_VERIFIED_CREATE_BODY_AND_ORGANIZATION_ID"
+        },
+        "expectId": false
+      },
+      {
+        "name": "Get Pincode",
+        "method": "GET",
+        "path": "/pcservices/rest/v7/pincodes/{{code}}.json",
+        "expectId": false,
+        "expectedStatuses": [
+          200
+        ]
+      },
+      {
+        "name": "Redeem Pincode",
+        "method": "PUT",
+        "path": "/pcservices/rest/v7/pincodes/{{code}}.json?consumerId={{consumerId}}&transactionId={{transactionId}}&programId={{programId}}",
+        "body": {
+          "REPLACE": "WITH_VERIFIED_REDEEM_BODY"
+        },
+        "expectId": false
+      },
+      {
+        "name": "Unredeem Pincode",
+        "method": "DELETE",
+        "path": "/pcservices/rest/v7/pincodes/{{code}}.json?consumerId={{consumerId}}&transactionId={{transactionId}}&programId={{programId}}",
+        "expectId": false
+      }
+    ]
+  },
+  "thresholds": {
+    "business_transaction_duration": {
+      "p(95)": [
+        "p(95)<3000"
+      ]
+    },
+    "business_transaction_failure_rate": [
+      "rate<0.01"
+    ]
+  },
+  "reporting": {
+    "aggregationIntervalSeconds": 10,
+    "graphs": {
+      "business_tps": true,
+      "transaction_tps": true,
+      "successful_tps": true,
+      "failed_tps": true,
+      "http_requests_per_second": true,
+      "target_vs_achieved_tps": true,
+      "errors_per_second": true,
+      "errors_per_api": true,
+      "error_percentage_per_api": true,
+      "http_4xx_5xx": true,
+      "timeouts_connection_errors": true,
+      "success_vs_failure_per_api": true,
+      "latency_min_max_avg_median_p90_p95_p99": true,
+      "latency_vs_sla": true,
+      "sla_breach_percentage": true,
+      "latency_histogram": true,
+      "active_max_vus": true,
+      "vus_vs_latency": true,
+      "dropped_iterations": true,
+      "completed_iterations": true,
+      "phase_tps_p95_failure_rate": true,
+      "spike_recovery": true,
+      "endurance_degradation": true,
+      "phase_comparison": true
+    }
+  }
+}
