@@ -1,0 +1,50 @@
+# Everything inline: SQL and param rows live in this file (sql_file / params_file are optional alternatives).
+spanner:
+  project: my-project
+  instance: my-instance
+  database: my-db
+  # staleness_sec: 10          # optional: stale reads for SELECTs
+
+load:
+  mode: weighted               # weighted | equal | sequential (cycle in order)
+  threads: 16
+  duration_sec: 60             # measured duration (excludes warmup)
+  # total_requests: 100000     # alternative: stop after N measured requests
+  warmup_sec: 5
+  ramp_up_sec: 5
+  target_qps: 0                # 0 = unthrottled
+  seed: 42
+
+report:
+  output_dir: reports
+  name: spanner-load-test
+  raw_csv: false
+  explain: true                # capture explain plan once per query (writes are never executed)
+
+monitoring:                    # instance CPU / storage / latency from Cloud Monitoring + SPANNER_SYS query stats
+  enabled: true
+  wait_sec: 150                # metrics lag 1-3 min, so wait after the run before fetching
+  # metrics: [...]             # optional override, see DEFAULT_METRICS in the script
+
+queries:
+  - name: get_user
+    weight: 70
+    sql: SELECT UserId, Name FROM Users WHERE UserId = @id
+    param_types: { id: INT64 }
+    param_mode: random         # random | sequential
+    params:                    # list of parameter rows
+      - { id: 1 }
+      - { id: 2 }
+      - { id: 3 }
+    # params_file: users.csv   # or a CSV (header = names) / JSON list of objects
+
+  - name: insert_order
+    weight: 30
+    # sql_file: insert_order.sql   # alternative to inline sql; may hold several ';'-separated statements
+    sql: |
+      INSERT INTO Orders (OrderId, UserId, Amount, Status, CreatedAt)
+      VALUES (@order_id, @user_id, @amount, @status, @created)
+    param_types: { user_id: INT64, amount: FLOAT64, created: TIMESTAMP }
+    params:
+      # generators: $uuid $now $today $seq $int(a,b) $float(a,b) $str(n) $choice(a|b|c) $null
+      - { order_id: "$uuid", user_id: "$int(1,100000)", amount: "$float(1,500)", status: "$choice(NEW|PAID)", created: "$now" }
