@@ -1,0 +1,31 @@
+{
+  "env": "GAMMA",
+  "project": "YOUR_PROJECT_ID",
+  "region": "us-central1",
+  "services": ["YOUR_SERVICE_1", "YOUR_SERVICE_2"],
+  "spanner_instance": "YOUR_SPANNER_INSTANCE",
+  "database": "YOUR_DATABASE",
+  "timezone": "America/New_York",
+  "last": "1h",
+  "from": null,
+  "to": null,
+  "top": 10,
+  "output": "gcp-report.html",
+  "logs": {
+    "enabled": true,
+    "min_severity": "ERROR",
+    "min_status": 400,
+    "include_text": [],
+    "exclude_status": [],
+    "limit": 2000
+  },
+  "thresholds": {
+    "cpu_regional_pct": 65,
+    "cpu_multi_region_pct": 45,
+    "storage_pct": 75,
+    "scan_ratio": 100,
+    "slow_query_ms": 500,
+    "abort_pct": 1,
+    "lock_wait_seconds": 60
+  }
+}
