@@ -1,0 +1,72 @@
+name: load-test
+on:
+  workflow_dispatch:
+    inputs:
+      profile: { description: "steady50 or stress", default: stress, type: choice, options: [steady50, stress] }
+      capture_rst: { description: "tcpdump TCP resets (shows who sent them)", default: true, type: boolean }
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}            # repository variable
+      AUTH_HEADER: ${{ secrets.AUTH_HEADER }}   # "Basic <encoded>", repository secret (masked in logs)
+      PROFILE: ${{ inputs.profile }}
+      RUN_ID: ${{ github.run_id }}
+      MACHINE_ID: gh-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: grafana/setup-k6-action@v1
+      - run: pip install pandas==3.0.5 numpy
+
+      - name: BEFORE - environment, DNS, keep-alive and idle-timeout probes
+        run: tools/diag_before.sh diag
+
+      - name: Start background sampler and RST capture
+        run: |
+          nohup tools/diag_sampler.sh diag 5 >/dev/null 2>&1 &
+          if [ "${{ inputs.capture_rst }}" = "true" ]; then
+            command -v tcpdump >/dev/null || sudo apt-get install -y -qq tcpdump >/dev/null
+            HOST=$(printf '%s' "$BASE_URL" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
+            sudo nohup tcpdump -i any -nn -s 96 -c 200000 -w diag/rst.pcap "host $HOST and tcp[tcpflags] & tcp-rst != 0" >/dev/null 2>&1 &
+          fi
+          sleep 2
+
+      - name: DURING - run k6 (raw data, summary and every error line are kept)
+        run: |
+          mkdir -p out
+          set +e
+          k6 run --no-usage-report --out csv=out/raw.csv --summary-export=out/summary.json \
+            k6/simple-test.js 2> out/errors.log | tee out/k6-console.txt
+          echo "K6_EXIT=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
+          exit 0   # analysis must run even when thresholds fail
+
+      - name: Stop background capture
+        if: always()
+        run: |
+          touch diag/stop; sleep 6; sudo pkill tcpdump || true; sleep 1
+
+      - name: AFTER - kernel counters, resets, stage summary and root-cause hints
+        if: always()
+        run: |
+          tools/diag_after.sh diag || true
+          if [ -s out/raw.csv ]; then
+            python tools/analyze_k6_csv.py out/raw.csv --profile "$PROFILE" --md out/analysis.md --csv-dir out
+            cat out/analysis.md >> "$GITHUB_STEP_SUMMARY"
+            echo '### Socket / kernel diagnostics' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; cat diag/before.txt diag/after.txt | head -150 >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-${{ github.run_id }}
+          path: |
+            out/
+            diag/
+          retention-days: 14
+
+      - name: Fail the job if k6 failed or thresholds were crossed
+        run: exit "${K6_EXIT:-0}"

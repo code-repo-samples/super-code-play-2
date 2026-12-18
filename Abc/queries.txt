@@ -1,0 +1,30 @@
+# Settings (leave optimizer lines blank to use the database default)
+project: YOUR_PROJECT
+instance: YOUR_INSTANCE
+database: mixcodes
+optimizer_version: latest
+statistics_package: latest
+runs: 10
+
+# One [section] per query. SELECT only. SQL lines are indented.
+# Add one "params:" line (JSON) for each set of values.
+# Optional group headings. Put a group line on its own, between sections. It applies to every [section] below it until the next group line.
+group: Audit queries
+
+[audit_by_transaction]
+sql:
+  SELECT * FROM Audit
+  WHERE programId = @programId
+    AND transactionId = @transactionId
+    AND codeType = @codeType
+types: {"programId":"STRING","transactionId":"STRING","codeType":"STRING"}
+params: {"programId":"FILL_ME","transactionId":"FILL_ME","codeType":"PIN_CODE"}
+params: {"programId":"FILL_ME_2","transactionId":"FILL_ME_2","codeType":"PIN_CODE"}
+
+group: Management queries
+
+[program_by_id]
+sql:
+  SELECT * FROM Program WHERE programId = @programId
+types: {"programId":"STRING"}
+params: {"programId":"00336ae5-7b18-5490-9ad2-3911b5d4b690"}
