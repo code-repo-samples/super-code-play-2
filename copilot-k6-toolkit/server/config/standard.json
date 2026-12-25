@@ -1,0 +1,151 @@
+{
+  "_note": "Generic framework config. Your scripts are the sample; everything here is a recommended default - change freely. Profile numbers are examples.",
+  "auth_mode": "env",
+  "framework_import": "../../../../common-functionalities-k6/performance-framework.js",
+  "profiles_import": "../../config/profiles/load-profiles.js",
+  "sla_fallback": "../../config/{service}_sla.json",
+  "data_dir_default": "../../data/{service}",
+  "action_name_template": "{domain}_{service}_{action}",
+  "default_profile": "warmup",
+  "default_think_seconds": 0,
+  "check_label_must_equal_api": false,
+  "allow_default_base_host": false,
+  "profiles": {
+    "load": {
+      "warmupStartRate": 1,
+      "warmupTargetRate": 4,
+      "loadRate": 20,
+      "warmupDuration": "2m",
+      "loadDuration": "10m",
+      "warmupVUs": [
+        40,
+        100
+      ],
+      "loadVUs": [
+        100,
+        500
+      ],
+      "enableDataOffsets": true
+    },
+    "stress": {
+      "warmupRate": 4,
+      "warmupDuration": "2m",
+      "levels": [
+        4,
+        8,
+        12,
+        20,
+        32,
+        50,
+        100
+      ],
+      "rampDuration": [
+        "2m",
+        "2m",
+        "2m",
+        "2m",
+        "2m",
+        "2m",
+        "2m"
+      ],
+      "holdDuration": [
+        "15m",
+        "10m",
+        "10m",
+        "10m",
+        "10m",
+        "10m",
+        "10m"
+      ],
+      "vuPreFactor": 12,
+      "vuMaxFactor": 20,
+      "vuMaxCap": 600,
+      "enableDataOffsets": true
+    },
+    "extreme_stress": {
+      "warmupRate": 10,
+      "warmupDuration": "2m",
+      "levels": [
+        20,
+        50,
+        100
+      ],
+      "rampDuration": [
+        "2m",
+        "3m",
+        "3m"
+      ],
+      "holdDuration": [
+        "15m",
+        "10m",
+        "10m"
+      ],
+      "vuPreFactor": 12,
+      "vuMaxFactor": 20,
+      "vuMaxCap": 200,
+      "enableDataOffsets": true
+    },
+    "spike": {
+      "warmupRate": 4,
+      "warmupDuration": "2m",
+      "baseRate": 4,
+      "baseDuration": "10m",
+      "spikeRamp": "30s",
+      "spikes": [
+        {
+          "rate": 6,
+          "duration": "1m"
+        },
+        {
+          "rate": 10,
+          "duration": "1m"
+        },
+        {
+          "rate": 15,
+          "duration": "1m"
+        },
+        {
+          "rate": 30,
+          "duration": "1m"
+        },
+        {
+          "rate": 40,
+          "duration": "3m"
+        }
+      ],
+      "vuPreFactor": 12,
+      "vuMaxFactor": 20,
+      "vuMaxCap": 200,
+      "enableDataOffsets": true
+    }
+  },
+  "paths": {
+    "framework_file": "common-functionalities-k6/performance-framework.js",
+    "profiles_file": "config/profiles/load-profiles.js",
+    "sla_dir": "config",
+    "data_dir": "data",
+    "data_subdir": "{service}"
+  },
+  "_paths_note": "If the script is written inside your repo, import paths are detected by walking up to these files/folders; the *_import values below are only fallbacks.",
+  "names": {},
+  "_names_note": "Rename framework helpers here if your framework differs, e.g. {\"request_handler\": \"makeSender\"}. Keys: request_handler, timeout_resolver, options_builder, summary_wrapper, sla_resolver, csv_loader, row_reader, basic_auth, metric_error_rate, metric_slow, metric_elapsed, profile_load, profile_stress, profile_spike, profile_warmup",
+  "number_steps": false,
+  "cloud_csv_prefix": false,
+  "clouds": [
+    "aws",
+    "gcp"
+  ],
+  "review": {
+    "disabled_checks": [],
+    "strict_think_time": false,
+    "required_profiles": [
+      "smoke",
+      "warmup",
+      "load",
+      "stress",
+      "extreme_stress",
+      "spike"
+    ],
+    "base_host_must_throw": true
+  }
+}

@@ -1,0 +1,15 @@
+name: k6-load-test
+on: { workflow_dispatch: { inputs: { profile: { default: smoke } } } }
+jobs:
+  k6:
+    runs-on: [self-hosted, linux]   # your enterprise runner labels
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          k6 run -e PROFILE=${{ inputs.profile }} --out json=out/points.json --summary-export out/summary.json workflows/script.js || true
+          pip install -r requirements.txt
+          python -c "import report; import json; json.dump(report.build_report('out/points.json','out/summary.json','out/report.html'), open('out/report.json','w'))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: k6-results, path: "out/report.json\nout/report.html\nout/summary.json", retention-days: 30 }
