@@ -1,0 +1,22 @@
+{
+  "framework": "common-functionalities-k6/performance-framework.js",
+  "exports": {
+    "request_handler": "createRequestHandler",
+    "timeout_resolver": "resolveRequestTimeoutSeconds",
+    "options_builder": "buildOptions",
+    "summary_wrapper": "handleSummaryWrapper",
+    "sla_resolver": "resolveSLA"
+  },
+  "profiles": "config/profiles/load-profiles.js",
+  "profileExports": [
+    "loadProfile",
+    "stressProfile",
+    "spikeProfile",
+    "warmupProfile"
+  ],
+  "customMetrics": [
+    "httpErrorRate",
+    "slowResponses",
+    "requestElapsed"
+  ]
+}

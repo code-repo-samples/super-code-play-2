@@ -1,0 +1,3 @@
+# One host pattern per line. k6 runs are refused for any other host. Wildcards ok.
+*.dev.example.com
+*.qa.example.com
